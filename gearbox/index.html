@@ -1,0 +1,316 @@
+<meta charset="utf-8">
+<title>감속기 3D 분해도</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Share+Tech+Mono&display=swap">
+<style>
+/* layout: 전체 화면 3D 위 관제 화면식 HUD — 좌상 제목, 우상 계측, 우측 부품 목록, 좌측 상세 패널(요약·구성 부품·작동 원리), 하단 조작. 단일 다크 테마 */
+:root{
+  --bg:#03141b; --cyan:#7ff6ff; --cyan2:#2bd6e6; --dim:#3fa8b4; --deep:#1a5b66; --panel:rgba(3,30,38,.82); --amber:#ffb547; --white:#d8fdff;
+  --mono:"Share Tech Mono","Noto Sans KR",ui-monospace,monospace; --kr:"Noto Sans KR",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--cyan);font-family:var(--mono);overflow:hidden;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(127,246,255,.035) 0 1px,transparent 1px 3px)}
+.hud{position:fixed;z-index:2}
+.tl{left:max(24px,env(safe-area-inset-left,0px));top:calc(20px + env(safe-area-inset-top,0px))}
+.tl h1{margin:0;font-weight:400;font-size:clamp(20px,2.4vw,30px);letter-spacing:.06em;color:var(--white)}
+.tl .sub{font-size:12px;letter-spacing:.24em;color:var(--dim);margin-top:6px}
+.tl .by{display:inline-flex;align-items:center;gap:10px;margin-top:12px;padding:7px 14px;border:1px solid var(--amber);background:rgba(255,181,71,.12);font-family:var(--kr);font-weight:700;font-size:17px;color:var(--amber);letter-spacing:.04em}
+.tl .by small{font-family:var(--mono);font-weight:400;font-size:11px;letter-spacing:.2em;color:var(--dim)}
+.tr{right:max(24px,env(safe-area-inset-right,0px));top:calc(20px + env(safe-area-inset-top,0px));display:grid;grid-template-columns:repeat(3,auto);border:1px solid var(--deep);background:var(--panel)}
+.tr div{padding:10px 16px;border-right:1px solid var(--deep);min-width:96px}
+.tr div:last-child{border-right:0}
+.tr b{display:block;font-weight:400;font-size:10px;letter-spacing:.2em;color:var(--dim)}
+.tr span{font-size:24px;color:var(--white);font-variant-numeric:tabular-nums}
+.tr small{font-size:11px;color:var(--dim);margin-left:3px}
+.parts{right:max(24px,env(safe-area-inset-right,0px));top:calc(110px + env(safe-area-inset-top,0px));width:236px;border:1px solid var(--deep);background:var(--panel)}
+.parts h3{margin:0;padding:10px 14px;font-weight:400;font-size:11px;letter-spacing:.22em;color:var(--dim);border-bottom:1px solid var(--deep)}
+.parts button{all:unset;box-sizing:border-box;display:flex;justify-content:space-between;gap:8px;width:100%;padding:9px 14px;font-family:var(--kr);font-size:13.5px;color:var(--cyan);cursor:pointer;border-bottom:1px solid rgba(26,91,102,.5)}
+.parts button:last-child{border-bottom:0}
+.parts button i{font-style:normal;font-family:var(--mono);color:var(--dim);font-size:12px}
+.parts button:hover,.parts button:focus-visible{background:rgba(43,214,230,.08)}
+.parts button.on{background:var(--amber);color:var(--bg)}
+.parts button.on i{color:var(--bg)}
+.info{left:max(24px,env(safe-area-inset-left,0px));top:calc(150px + env(safe-area-inset-top,0px));bottom:calc(92px + env(safe-area-inset-bottom,0px));width:min(410px,calc(100vw - 48px));border:1px solid #1d6a75;background:var(--panel);clip-path:polygon(0 0,92% 0,100% 6%,100% 100%,0 100%);display:flex;flex-direction:column}
+.info.empty{bottom:auto}
+.info .sc{overflow-y:auto;padding:18px 20px 20px;min-height:0}
+.info .k{font-size:11px;letter-spacing:.22em;color:var(--amber)}
+.info h2{margin:6px 0 4px;font-family:var(--kr);font-weight:700;font-size:22px;color:var(--white)}
+.info h4{margin:18px 0 8px;font-weight:400;font-size:11px;letter-spacing:.24em;color:var(--dim);display:flex;gap:8px;align-items:center}
+.info h4::after{content:"";flex:1;height:1px;background:var(--deep)}
+.info p{margin:0;font-family:var(--kr);font-size:14px;line-height:1.7;color:var(--white)}
+.info ul,.info ol{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-family:var(--kr);font-size:13.5px;line-height:1.6}
+.info ul li{display:grid;grid-template-columns:auto 1fr;gap:1px 10px}
+.info ul li::before{content:"";grid-row:span 2;width:6px;height:6px;margin-top:7px;background:var(--amber)}
+.info ul b{color:var(--white);font-weight:500}
+.info ul span{color:var(--dim)}
+.info ol{counter-reset:s}
+.info ol li{counter-increment:s;display:grid;grid-template-columns:24px 1fr;gap:10px;color:var(--cyan)}
+.info ol li::before{content:counter(s,decimal-leading-zero);font-family:var(--mono);color:var(--amber);font-size:12px;padding-top:2px}
+.info .spec{margin-top:16px;font-family:var(--mono);font-size:11.5px;color:var(--dim);letter-spacing:.06em;line-height:1.8}
+.ctrl{left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;border:1px solid var(--deep);background:var(--panel);padding:10px 14px;max-width:calc(100vw - 32px)}
+.ctrl label{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.18em;color:var(--dim)}
+.ctrl input[type=range]{accent-color:var(--amber);width:130px}
+.ctrl .val{color:var(--white);font-size:13px;min-width:44px;font-variant-numeric:tabular-nums}
+.ctrl button{font:inherit;font-size:11px;letter-spacing:.16em;color:var(--cyan);background:transparent;border:1px solid var(--cyan2);padding:7px 11px;cursor:pointer}
+.ctrl button.on{background:var(--amber);border-color:var(--amber);color:var(--bg)}
+.ctrl button:focus-visible,.parts button:focus-visible{outline:1px solid var(--amber);outline-offset:2px}
+.sep{width:1px;height:22px;background:var(--deep)}
+.lbl{position:fixed;z-index:1;pointer-events:none;font-family:var(--kr);font-size:12px;color:var(--white);padding:2px 7px;border-left:2px solid var(--cyan2);background:rgba(3,20,27,.7);transform:translate(10px,-50%);white-space:nowrap;transition:opacity .2s}
+.lbl.on{border-color:var(--amber);color:var(--amber)}
+.tip{position:fixed;z-index:3;pointer-events:none;font-family:var(--kr);font-size:12px;background:var(--amber);color:var(--bg);padding:3px 8px;transform:translate(12px,12px);display:none}
+@media (max-width:860px){
+  .parts{top:auto;right:auto;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(150px + env(safe-area-inset-bottom,0px));width:auto;max-width:calc(100vw - 32px);display:flex;overflow-x:auto}
+  .parts h3{display:none}.parts button{width:auto;white-space:nowrap;border-bottom:0;border-right:1px solid rgba(26,91,102,.5)}.parts button i{display:none}
+  .info{top:auto;bottom:calc(196px + env(safe-area-inset-bottom,0px));max-height:38vh}
+  .tr{top:calc(136px + env(safe-area-inset-top,0px));right:auto;left:max(16px,env(safe-area-inset-left,0px))}.tr div{min-width:0;padding:6px 10px}.tr span{font-size:17px}
+  .ctrl input[type=range]{width:90px}
+}
+</style>
+
+<div id="stage"></div>
+<div class="hud tl"><h1>1단 평기어 감속기</h1><div class="sub">REDUCER // m4 · Z12/Z30 · a=84 mm · i=2.5</div><div class="by"><small>DESIGNED BY</small>김보경</div></div>
+<div class="hud tr" aria-label="계측값">
+  <div><b>INPUT</b><span id="rIn">1750</span><small>rpm</small></div>
+  <div><b>OUTPUT</b><span id="rOut">700</span><small>rpm</small></div>
+  <div><b>TORQUE</b><span>×2.5</span></div>
+</div>
+<nav class="hud parts" id="parts" aria-label="부품 목록"><h3>PARTS // 7</h3></nav>
+<section class="hud info empty" id="info" aria-live="polite"><div class="sc" id="infoBody"></div></section>
+<div class="hud ctrl" role="toolbar" aria-label="뷰 조작">
+  <label for="ex">EXPLODE <input id="ex" type="range" min="0" max="100" value="0"><span class="val" id="exV">0%</span></label>
+  <div class="sep"></div>
+  <label for="rpm">RPM <input id="rpm" type="range" min="0" max="3000" step="50" value="1750"></label>
+  <div class="sep"></div>
+  <button id="bSec" type="button">단면</button>
+  <button id="bSpin" type="button" class="on">회전</button>
+  <div class="sep"></div>
+  <button data-view="iso" type="button">등각</button><button data-view="front" type="button">정면</button><button data-view="top" type="button">평면</button><button data-view="side" type="button">측면</button>
+</div>
+<div class="tip" id="tip"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+// ── 부품별 상세 설명 (요약 · 구성 부품 · 작동 원리)
+const PARTS=[
+ {id:'base',name:'하우징 하부',en:'HOUSING-LOWER',qty:1,
+  sum:'감속기의 뼈대입니다. 두 축의 베어링 자리를 정밀하게 잡아 기어 중심거리 84 mm와 두 축의 평행도를 유지하고, 아래쪽은 윤활유를 담는 오일 저장부 역할을 합니다.',
+  parts:[['주철 몸체 (FC250)','강성이 높고 진동을 잘 흡수해 기어 소음을 줄입니다'],['베어링 보스','베어링 외륜이 끼워지는 자리. 축 중심에서 반으로 나뉘어 상부와 맞물립니다'],['보강 리브','보스에 걸린 하중을 바닥과 설치 다리로 흘려보냅니다'],['설치 다리','앵커 볼트로 기초에 고정합니다'],['유면창·드레인 플러그','오일량을 확인하고 교환 시 배출합니다']],
+  steps:['기어가 힘을 전달하면 맞물림 반력이 축, 베어링을 거쳐 베어링 보스로 들어옵니다.','보강 리브가 이 하중을 바닥과 설치 다리로 분산해 하우징이 휘는 것을 막습니다.','하우징 변형이 작아야 두 축이 평행을 유지하고, 이빨 면 전체가 고르게 접촉해 수명이 길어집니다.','하부에 담긴 오일에 큰 기어의 이가 잠긴 채 돌면서 오일을 튀겨 올려 기어와 베어링을 윤활합니다(비산 윤활).','운전 전 유면창으로 오일량을 확인하고, 정기 교환 때 드레인 플러그로 배출합니다.'],
+  spec:'MAT FC250 · OIL ISO VG220 · SPLIT @ SHAFT CENTERLINE'},
+ {id:'cover',name:'상부 커버',en:'COVER',qty:1,
+  sum:'하우징의 위쪽 절반입니다. 축 중심선에서 수평으로 나뉘어 있어 축과 기어를 통째로 내려놓고 덮을 수 있고, 베어링을 위에서 눌러 고정합니다.',
+  parts:[['분할면 플랜지','액상 가스켓을 바르고 볼트로 조여 밀봉합니다'],['상부 베어링 보스','하부 보스와 맞물려 베어링 외륜을 감쌉니다'],['점검창 덮개','이빨 면 상태와 오일 상태를 눈으로 확인합니다'],['통기구(브리더)','내부 압력을 대기와 같게 유지합니다'],['맞춤핀 구멍','상·하부 위치를 정확히 맞춥니다']],
+  steps:['분할면이 축 중심을 지나기 때문에 축, 기어, 베어링 조립품을 하부에 그대로 앉힐 수 있습니다.','맞춤핀 두 개가 상·하부 위치를 정확히 맞춰, 위아래로 나뉜 베어링 구멍이 완전한 원을 이룹니다.','볼트를 조이면 상·하부 보스가 베어링 외륜을 감싸 고정합니다.','운전 중 온도가 오르면 안쪽 공기가 팽창합니다. 브리더가 이 압력을 빼 주지 않으면 오일 실이 밀려나 오일이 샙니다.','점검창을 열면 분해하지 않고도 이빨 면의 마모와 접촉 상태를 볼 수 있습니다.'],
+  spec:'MAT FC250 · GASKET LIQUID · DOWEL Ø8 ×2'},
+ {id:'pinion',name:'입력축·피니언',en:'PINION SHAFT Z12',qty:1,
+  sum:'모터의 회전이 들어오는 축입니다. 잇수 12의 작은 기어(피니언)가 축과 한 몸으로 가공되어 있고, 이 피니언이 큰 기어를 돌립니다.',
+  parts:[['피니언','모듈 4, 잇수 12, 압력각 20°, 치폭 30 mm, 피치원 Ø48'],['입력축','단붙임 축. 베어링 자리 Ø20, 축끝 Ø18'],['키·키홈','커플링에서 축으로 토크를 전달합니다'],['표면 열처리','침탄 열처리로 이빨 표면을 단단하게 만듭니다']],
+  steps:['모터 → 커플링 → 키 → 입력축 순서로 토크가 들어옵니다.','피니언의 이가 큰 기어의 이를 밀어 회전을 넘겨줍니다.','이빨 모양이 인벌류트 곡선이라, 맞물리는 동안 접촉점이 한 직선(작용선) 위를 움직이며 속도비가 일정하게 유지됩니다. 그래서 진동 없이 부드럽게 돕니다.','힘은 압력각 20° 방향으로 작용하므로 축을 옆으로 미는 반경 하중이 생기고, 이 하중을 베어링이 받습니다.','피니언은 큰 기어보다 2.5배 자주 맞물리기 때문에 더 단단한 재료와 열처리를 씁니다.'],
+  spec:'m4 · Z12 · α20° · b30 · d48 · da56 · MAT SCM440 CARBURIZED'},
+ {id:'gear',name:'출력 기어·축',en:'GEAR Z30',qty:1,
+  sum:'잇수 30의 큰 기어입니다. 피니언보다 2.5배 천천히 돌지만, 그만큼 큰 토크를 출력축으로 내보냅니다.',
+  parts:[['기어 림','잇수 30, 피치원 Ø120, 이끝원 Ø128'],['웹과 경량 구멍','림과 허브를 잇는 판. 구멍으로 무게와 관성을 줄입니다'],['허브와 키','기어를 축에 고정하고 토크를 전달합니다'],['출력축','중앙 Ø28, 축끝 키로 부하에 연결합니다']],
+  steps:['감속비는 잇수의 비입니다. i = Z2 / Z1 = 30 / 12 = 2.5','출력 회전수는 입력을 감속비로 나눈 값입니다. 1,750 rpm이면 700 rpm이 됩니다.','동력(토크 × 각속도)은 손실을 빼면 보존되므로 토크는 약 2.5배가 됩니다. 평기어 한 단의 효율은 약 98%입니다.','두 기어의 중심거리는 a = m(Z1+Z2)/2 = 4×42/2 = 84 mm. 이 값이 하우징 보스 간격을 결정합니다.','출력축의 키가 컨베이어 롤러나 펌프 같은 부하에 토크를 전달합니다.'],
+  spec:'m4 · Z30 · d120 · da128 · i=2.5 · MAT S45C INDUCTION HARDENED'},
+ {id:'brg',name:'베어링 6204',en:'BEARING 6204',qty:4,
+  sum:'축을 하우징에 지지하면서 미끄럼 마찰을 구름 마찰로 바꿉니다. 깊은 홈 볼베어링 6204(안지름 20, 바깥지름 47, 폭 14 mm)가 축마다 두 개씩 들어갑니다.',
+  parts:[['내륜','축에 억지 끼워맞춤으로 고정되어 축과 함께 돕니다'],['외륜','하우징 보스에 끼워져 정지해 있습니다'],['볼 8개','두 궤도 사이를 굴러 하중을 전달합니다'],['리테이너','볼이 서로 부딪히지 않게 간격을 유지합니다']],
+  steps:['축이 돌면 내륜이 함께 돌고 외륜은 하우징에 고정되어 있습니다.','볼이 궤도 위를 굴러가므로 마찰이 미끄럼 베어링보다 훨씬 작습니다.','리테이너에 잡힌 볼 무리는 축 회전수의 약 40% 속도로 함께 공전합니다. 화면에서 볼이 축보다 천천히 도는 이유입니다.','기어 맞물림에서 생긴 반경 하중과 약간의 축방향 하중을 지지합니다.','베어링 수명은 하중의 세제곱에 반비례합니다(L10 수명식). 하중이 두 배가 되면 수명은 1/8로 줄어듭니다.'],
+  spec:'6204 · d20 D47 B14 · Cr 12.7 kN · Cor 6.55 kN'},
+ {id:'bolt',name:'체결 볼트·맞춤핀',en:'BOLT M8×40',qty:6,
+  sum:'상·하부 하우징을 하나의 강체로 묶고 분할면을 밀봉합니다. 위치는 맞춤핀이 잡고, 볼트는 누르는 일만 합니다.',
+  parts:[['육각 볼트 M8×40','강도 8.8급, 6개'],['평와셔','자리면 압력을 고르게 나눕니다'],['맞춤핀 Ø8 ×2','상·하부 위치를 정확히 맞춥니다']],
+  steps:['정해진 토크로 조이면 볼트가 살짝 늘어나며 당기는 힘(축력)이 생깁니다. M8 8.8급은 약 25 N·m가 일반적입니다.','축력이 분할면을 눌러 가스켓을 압착하고 오일이 새지 않게 합니다.','대각선 순서로 여러 번에 나눠 조여야 면이 고르게 붙습니다.','맞춤핀이 위치를 잡아 주므로 볼트에는 옆으로 자르는 힘(전단)이 걸리지 않습니다.','진동으로 풀리지 않으려면 충분한 축력이 가장 중요하고, 필요하면 나사 고정제를 씁니다.'],
+  spec:'M8×40 · 8.8 · TORQUE ≈25 N·m · ZN PLATED'},
+ {id:'acc',name:'오일 실·부속품',en:'SEAL / BREATHER',qty:4,
+  sum:'오일은 안에, 먼지는 밖에 두는 부품들입니다. 축이 하우징을 뚫고 나가는 자리의 밀봉과 내부 압력, 오일량 관리를 맡습니다.',
+  parts:[['오일 실 20×35×7','고무 립이 회전하는 축 표면을 감싸 밀봉합니다'],['통기구(브리더)','공기만 통과시켜 내부 압력을 뺍니다'],['유면창','적정 오일 높이를 보여 줍니다'],['드레인 플러그','오일을 빼냅니다. 자석식은 마모 가루를 모읍니다']],
+  steps:['오일 실의 고무 립이 스프링 힘으로 축 표면을 눌러, 아주 얇은 유막만 남기고 오일을 막습니다.','바깥쪽 더스트 립이 먼지와 물이 들어오는 것을 막습니다.','운전 열로 안쪽 압력이 오르면 브리더가 공기를 내보내 실이 밀려나지 않게 합니다.','오일은 유면창 중앙까지 채웁니다. 큰 기어가 이 1~2배 깊이로 잠기는 것이 적당합니다.','정기 교환 때 드레인 플러그를 열어 배출하고, 자석에 붙은 가루로 마모 상태를 판단합니다.'],
+  spec:'SEAL TC 20×35×7 NBR · BREATHER M16 · PLUG M16'}
+];
+const C={line:0x2bd6e6,hi:0xffb547,face:0x2bd6e6};
+const MM=1/40; // 1 unit = 40 mm
+
+// ── 장면
+const stage=document.getElementById('stage');
+const R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));R.setClearColor(0x03141b);R.localClippingEnabled=true;stage.appendChild(R.domElement);
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0x03141b,24,44);
+const cam=new THREE.PerspectiveCamera(35,1,.1,100);cam.position.set(10,7,12);
+const ctl=new THREE.OrbitControls(cam,R.domElement);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=4;ctl.maxDistance=32;ctl.target.set(0,-.3,0);
+const clip=new THREE.Plane(new THREE.Vector3(0,0,-1),20);
+const grid=new THREE.GridHelper(18,36,0x1a5b66,0x0b3640);grid.position.y=-110*MM-.4;scene.add(grid);
+const root=new THREE.Group();root.scale.setScalar(MM);root.position.x=-18*MM;scene.add(root);
+
+// ── 형상 도우미 (치수는 mm)
+const meshes=[],pieces=[];
+function piece(part,off,parent){const g=new THREE.Group();g.userData={part,off:new THREE.Vector3(...off),home:new THREE.Vector3()};(parent||root).add(g);pieces.push(g);return g}
+function put(g,geo,pos,rot,part){
+  const pt=part||g.userData.part||g.parent.userData.part;
+  const fm=new THREE.MeshBasicMaterial({color:C.face,transparent:true,opacity:.05,depthWrite:false,side:THREE.DoubleSide,clippingPlanes:[clip]});
+  const m=new THREE.Mesh(geo,fm);if(pos)m.position.set(...pos);if(rot)m.rotation.set(...rot);
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo,24),new THREE.LineBasicMaterial({color:C.line,transparent:true,opacity:.9,clippingPlanes:[clip]}));
+  m.add(e);m.userData={part:pt,edge:e};g.add(m);meshes.push(m);return m}
+const box=(x,y,z)=>new THREE.BoxGeometry(x,y,z);
+const cylZ=(r,h,s=40,open=false,t0=0,tl=Math.PI*2)=>{const g=new THREE.CylinderGeometry(r,r,h,s,1,open,t0,tl);g.rotateX(Math.PI/2);return g};
+const hexZ=(r,h)=>cylZ(r,h,6);
+const latheZ=(pts,s=48)=>{const g=new THREE.LatheGeometry(pts.map(p=>new THREE.Vector2(p[0],p[1])),s);g.rotateX(Math.PI/2);return g};
+function extZ(shape,depth,bev=.6){const g=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:bev>0,bevelThickness:bev,bevelSize:bev,bevelSegments:2,curveSegments:24});g.translate(0,0,-depth/2);return g}
+function circle(r,cw){const p=new THREE.Path();p.absarc(0,0,r,0,Math.PI*2,cw);return p}
+
+// 인벌류트 치형 (모듈 m, 잇수 z, 압력각 20°)
+function involuteGear(z,m,holes){
+  const a0=20*Math.PI/180,r=m*z/2,ra=r+m,rf=r-1.25*m,rb=r*Math.cos(a0),inv=a=>Math.tan(a)-a,psi=Math.PI/(2*z),i0=inv(a0);
+  const phi=rr=>psi+i0-inv(Math.acos(Math.min(1,rb/rr)));const r0=Math.max(rb,rf),N=10,s=new THREE.Shape();let first=true;
+  const P=(rr,t)=>{const x=rr*Math.cos(t),y=rr*Math.sin(t);if(first){s.moveTo(x,y);first=false}else s.lineTo(x,y)};
+  for(let i=0;i<z;i++){const c=i*2*Math.PI/z;
+    if(rf<r0)P(rf,c-phi(r0));
+    for(let k=0;k<=N;k++){const rr=r0+(ra-r0)*k/N;P(rr,c-phi(rr))}
+    for(let k=1;k<4;k++)P(ra,c-phi(ra)+2*phi(ra)*k/4);
+    for(let k=N;k>=0;k--){const rr=r0+(ra-r0)*k/N;P(rr,c+phi(rr))}
+    if(rf<r0)P(rf,c+phi(r0));
+    const nx=(i+1)*2*Math.PI/z-phi(r0);for(let k=1;k<4;k++)P(rf,c+phi(r0)+(nx-c-phi(r0))*k/4);
+  }
+  (holes||[]).forEach(h=>s.holes.push(h));return s}
+
+// ── 하우징 하부 (분할면 y=0, 내부 x[-80,116] z[-35,35])
+const XB=[-42,42],ZB=42; // 베어링 위치 (축 x, 축방향 z)
+const base=piece('base',[0,-70,0]);
+put(base,box(212,10,86),[18,-85,0]);
+[-1,1].forEach(s=>{put(base,box(212,80,8),[18,-40,s*39]);});
+put(base,box(8,80,86),[-84,-40,0]);put(base,box(8,80,86),[120,-40,0]);
+[-1,1].forEach(s=>put(base,box(236,8,14),[18,-4,s*50]));put(base,box(12,8,128),[-94,-4,0]);put(base,box(12,8,128),[130,-4,0]);
+XB.forEach(x=>[-1,1].forEach(s=>{put(base,cylZ(34,18,48,false,-Math.PI/2,Math.PI),[x,0,s*52]);
+  const rib=new THREE.Shape();rib.moveTo(0,-30);rib.lineTo(0,-80);rib.lineTo(20,-80);rib.lineTo(16,-30);rib.closePath();
+  const rg=new THREE.ExtrudeGeometry(rib,{depth:6,bevelEnabled:false});rg.rotateY(-Math.PI/2*s);rg.translate(x+3*s,0,s*43);put(base,rg)}));
+[-1,1].forEach(s=>{put(base,box(212,10,28),[18,-85,s*57]);[-70,106].forEach(x=>put(base,cylZ(7,1,24),[x,-79.5,s*62],[Math.PI/2,0,0]))});
+const baseAcc=piece('acc',[0,-70,0]);put(baseAcc,cylZ(10,5,32),[70,-48,45.5]);put(baseAcc,cylZ(6,5,32),[70,-48,48]);put(baseAcc,hexZ(9,8),[128,-70,0],[0,Math.PI/2,0]);
+
+// ── 상부 커버
+const cover=piece('cover',[0,110,0]);
+[-1,1].forEach(s=>put(cover,box(212,70,8),[18,35,s*39]));
+put(cover,box(8,70,86),[-84,35,0]);put(cover,box(8,70,86),[120,35,0]);
+put(cover,box(212,8,86),[18,74,0]);
+[-1,1].forEach(s=>put(cover,box(236,8,14),[18,4,s*50]));put(cover,box(12,8,128),[-94,4,0]);put(cover,box(12,8,128),[130,4,0]);
+XB.forEach(x=>[-1,1].forEach(s=>put(cover,cylZ(34,18,48,false,Math.PI/2,Math.PI),[x,0,s*52])));
+put(cover,box(80,4,50),[30,80,0]);[[-32,-18],[32,-18],[-32,18],[32,18]].forEach(([dx,dz])=>put(cover,hexZ(3.5,3),[30+dx,83,dz],[Math.PI/2,0,0]));
+const coverAcc=piece('acc',[0,110,0]);put(coverAcc,cylZ(6,14,24),[90,85,0],[Math.PI/2,0,0]);put(coverAcc,cylZ(10,6,24),[90,95,0],[Math.PI/2,0,0]);
+
+// ── 입력축·피니언 (x=-42)
+const pin=piece('pinion',[0,0,130]);pin.position.set(XB[0],0,0);
+const pinSpin=new THREE.Group();pin.add(pinSpin);
+put(pinSpin,extZ(involuteGear(12,4),30,.5));
+put(pinSpin,latheZ([[0,-49],[9.5,-49],[10,-48.5],[10,-35],[12.5,-35],[12.5,-15],[0.1,-15]]));
+put(pinSpin,latheZ([[0.1,15],[12.5,15],[12.5,35],[10,35],[10,60],[9,60],[9,104],[8.5,105],[0,105]]));
+put(pinSpin,box(6,6,28),[0,9,84]);
+
+// ── 출력 기어·축 (x=+42)
+const gear=piece('gear',[0,0,-130]);gear.position.set(XB[1],0,0);
+const gearSpin=new THREE.Group();gear.add(gearSpin);
+put(gearSpin,extZ(involuteGear(30,4,[circle(47,true)]),30,.5));
+const web=new THREE.Shape();web.absarc(0,0,48,0,Math.PI*2,false);web.holes.push(circle(14,true));
+for(let i=0;i<6;i++){const a=i*Math.PI/3,h=new THREE.Path();h.absarc(34*Math.cos(a),34*Math.sin(a),8,0,Math.PI*2,true);web.holes.push(h)}
+put(gearSpin,extZ(web,12,.4));
+put(gearSpin,latheZ([[14,-20],[24,-20],[24,20],[14,20]]));
+put(gearSpin,latheZ([[0,-105],[8.5,-105],[9,-104],[9,-60],[10,-60],[10,-35],[14,-35],[14,35],[10,35],[10,49],[9.5,49.5],[0,49.5]]));
+put(gearSpin,box(5,4,30),[0,15.5,0]);put(gearSpin,box(6,6,28),[0,9,-84]);
+
+// ── 베어링 6204 ×4 (d20 D47 B14)
+const ballSpin=[];
+XB.forEach((x,ai)=>[-1,1].forEach(s=>{
+  const b=piece('brg',[0,0,(ai?-130:130)+s*55]);b.position.set(x,0,s*ZB);
+  put(b,latheZ([[19.5,-7],[23.5,-7],[23.5,7],[19.5,7],[19.5,3.5],[18.6,0],[19.5,-3.5]]));
+  const inner=new THREE.Group();b.add(inner);put(inner,latheZ([[10,-7],[14.2,-7],[14.2,-3.5],[15.1,0],[14.2,3.5],[14.2,7],[10,7]]),null,null,'brg');
+  const balls=new THREE.Group();b.add(balls);for(let i=0;i<8;i++){const a=i*Math.PI/4;put(balls,new THREE.SphereGeometry(3.95,14,10),[16.75*Math.cos(a),16.75*Math.sin(a),0],null,'brg')}
+  put(balls,new THREE.TorusGeometry(16.75,.7,6,48),null,null,'brg');
+  ballSpin.push({inner,balls,dir:ai?-1:1});
+}));
+
+// ── 오일 실 (축 관통부)
+const sealP=piece('acc',[0,0,190]);sealP.position.set(XB[0],0,58);put(sealP,latheZ([[10,-3.5],[17.5,-3.5],[17.5,3.5],[10.5,3.5]]));
+const sealG=piece('acc',[0,0,-190]);sealG.position.set(XB[1],0,-58);put(sealG,latheZ([[10,-3.5],[17.5,-3.5],[17.5,3.5],[10.5,3.5]]));
+
+// ── 체결 볼트 M8 ×6, 맞춤핀 ×2
+const bolts=piece('bolt',[0,190,0]);
+[-92,18,128].forEach(x=>[-1,1].forEach(s=>{const z=s*52;
+  put(bolts,cylZ(4,40,16),[x,-12,z],[Math.PI/2,0,0]);put(bolts,cylZ(8,1.6,24),[x,8.8,z],[Math.PI/2,0,0]);put(bolts,hexZ(6.5,5.3),[x,12.3,z],[Math.PI/2,0,0])}));
+put(bolts,cylZ(4,20,16),[-92,0,-46],[Math.PI/2,0,0]);put(bolts,cylZ(4,20,16),[128,0,46],[Math.PI/2,0,0]);
+pieces.forEach(p=>p.userData.home.copy(p.position));
+
+// ── 부품 목록, 라벨
+const partsNav=document.getElementById('parts'),btns={},lbls={};
+PARTS.forEach(p=>{const b=document.createElement('button');b.type='button';b.innerHTML=`<span>${p.name}</span><i>×${p.qty}</i>`;b.onclick=()=>select(sel===p.id?null:p.id);
+  b.onmouseenter=()=>hover(p.id);b.onmouseleave=()=>hover(null);partsNav.appendChild(b);btns[p.id]=b;
+  const l=document.createElement('div');l.className='lbl';l.textContent=p.name;document.body.appendChild(l);lbls[p.id]=l});
+
+// ── 선택, 강조, 패널
+let sel=null,hov=null;
+function paint(){
+  meshes.forEach(m=>{const id=m.userData.part,on=id===sel,h=id===hov,any=sel!==null;
+    m.userData.edge.material.color.setHex(on||h?C.hi:C.line);m.userData.edge.material.opacity=any&&!on&&!h?.18:.9;
+    m.material.color.setHex(on?C.hi:C.face);m.material.opacity=on?.14:(h?.09:.04)});
+  Object.entries(btns).forEach(([id,b])=>b.classList.toggle('on',id===sel));
+  Object.entries(lbls).forEach(([id,l])=>l.classList.toggle('on',id===sel||id===hov));
+}
+const info=document.getElementById('info'),ib=document.getElementById('infoBody');
+function select(id){sel=id;paint();
+  const p=PARTS.find(x=>x.id===id);info.classList.toggle('empty',!p);
+  if(!p){ib.innerHTML='<div class="k">SELECT // 부품 선택</div><h2>부품을 클릭하거나 목록에서 고르세요</h2><p>실제 설계 치수(모듈 4, 중심거리 84 mm, 베어링 6204)로 모델링했습니다. 분해 슬라이더를 올리면 부품이 떨어지며 이름표가 보입니다.</p>';return}
+  ib.innerHTML=`<div class="k">${p.en} // QTY ${p.qty}</div><h2>${p.name}</h2>
+  <h4>SUMMARY // 요약</h4><p>${p.sum}</p>
+  <h4>COMPONENTS // 구성 부품</h4><ul>${p.parts.map(([a,b])=>`<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>
+  <h4>PRINCIPLE // 작동 원리</h4><ol>${p.steps.map(s=>`<li>${s}</li>`).join('')}</ol>
+  <div class="spec">${p.spec}</div>`;ib.scrollTop=0}
+function hover(id){hov=id;paint()}
+select(null);paint();
+
+// ── 클릭, 호버
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2(),tip=document.getElementById('tip');let down=null;
+function pick(e){const r=R.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,cam);
+  const hit=ray.intersectObjects(meshes,false).find(h=>clip.distanceToPoint(h.point)>=0);return hit?hit.object.userData.part:null}
+R.domElement.addEventListener('pointerdown',e=>down=[e.clientX,e.clientY]);
+R.domElement.addEventListener('pointerup',e=>{if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<5){const id=pick(e);select(id===sel?null:id)}down=null});
+R.domElement.addEventListener('pointermove',e=>{if(e.buttons)return;const id=pick(e);if(id!==hov)hover(id);R.domElement.style.cursor=id?'pointer':'grab';
+  if(id){tip.style.display='block';tip.style.left=e.clientX+'px';tip.style.top=e.clientY+'px';tip.textContent=PARTS.find(p=>p.id===id).name}else tip.style.display='none'});
+R.domElement.addEventListener('pointerleave',()=>{tip.style.display='none';hover(null)});
+
+// ── 조작
+const exI=document.getElementById('ex'),exV=document.getElementById('exV'),rpmI=document.getElementById('rpm');
+let exT=0,exC=0,intro=true;
+exI.oninput=()=>{intro=false;exT=exI.value/100;exV.textContent=exI.value+'%'};
+rpmI.oninput=()=>{document.getElementById('rIn').textContent=rpmI.value;document.getElementById('rOut').textContent=Math.round(rpmI.value*12/30)};
+let sec=false,secC=20,spin=true;
+document.getElementById('bSec').onclick=e=>{sec=!sec;e.currentTarget.classList.toggle('on',sec)};
+document.getElementById('bSpin').onclick=e=>{spin=!spin;e.currentTarget.classList.toggle('on',spin)};
+const VIEWS={iso:[10,7,12],front:[0,0,16],top:[0,17,.01],side:[16,0,0]};let fly=null;
+document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{fly={from:cam.position.clone(),to:new THREE.Vector3(...VIEWS[b.dataset.view]),t:0}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.key==='e'||e.key==='E'){intro=false;exT=exT>.5?0:1;exI.value=exT*100;exV.textContent=exI.value+'%'}if(e.key==='Escape')select(null)});
+setTimeout(()=>{if(intro){exT=.6;exI.value=60;exV.textContent='60%'}},900);
+
+// ── 루프
+function fit(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+addEventListener('resize',fit);fit();
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let ang=0,last=performance.now();const bx=new THREE.Box3(),v=new THREE.Vector3();
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  exC+=(exT-exC)*Math.min(1,dt*(reduce?30:4));const e=exC<.5?4*exC**3:1-Math.pow(-2*exC+2,3)/2;
+  pieces.forEach(p=>p.position.copy(p.userData.home).addScaledVector(p.userData.off,e));
+  secC+=((sec?0:20)-secC)*Math.min(1,dt*4);clip.constant=secC;
+  if(spin&&!reduce)ang+=dt*(rpmI.value/1750)*1.6;
+  pinSpin.rotation.z=ang;gearSpin.rotation.z=-ang*12/30+Math.PI/30;
+  ballSpin.forEach(b=>{const a=b.dir>0?ang:-ang*12/30;b.inner.rotation.z=a;b.balls.rotation.z=a*.4});
+  if(fly){fly.t=Math.min(1,fly.t+dt*1.4);const k=1-Math.pow(1-fly.t,3);cam.position.lerpVectors(fly.from,fly.to,k);if(fly.t>=1)fly=null}
+  ctl.update();
+  PARTS.forEach(p=>{const l=lbls[p.id];bx.makeEmpty();meshes.forEach(m=>{if(m.userData.part===p.id)bx.expandByObject(m)});if(bx.isEmpty())return;bx.getCenter(v);v.y=bx.max.y;v.project(cam);
+    const show=(e>.35||p.id===sel||p.id===hov)&&v.z<1;l.style.opacity=show?1:0;l.style.left=((v.x+1)/2*innerWidth)+'px';l.style.top=((1-v.y)/2*innerHeight)+'px'});
+  R.render(scene,cam);requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
