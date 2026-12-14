@@ -15,6 +15,7 @@
 - 로봇 모델: Booster T1 (MuJoCo Menagerie, Apache-2.0)
 - 손 모델: Tetheria Aero Hand (MuJoCo Menagerie, Apache-2.0)
 - 배터리·관절 부품 형상: Apptronik Apollo (MuJoCo Menagerie, Apache-2.0)
+- 프레스 재질 텍스처·조명 환경: Poly Haven (blue_metal_plate, concrete_floor_02, studio_small_08 — CC0)
 - 3D 라이브러리: three.js (MIT)
 
 라이선스 원문은 [licenses](licenses/) 폴더에 있습니다. 내부 부품 일부, 감속기 모델, 프레스 모델은 설명을 위해 직접 작성했습니다.

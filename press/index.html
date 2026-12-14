@@ -111,12 +111,17 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;background:rep
   <label><input type="checkbox" id="acam" checked> 자동 카메라</label>
 </nav>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
-<script>
-"use strict";
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { RGBELoader } from "three/addons/loaders/RGBELoader.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 var punchReady = false;
 // ---------------- 치수 (장면 단위 m, 1 = 1 m) ----------------
 const Y0 = 1.25;            // 다이 윗면
@@ -219,28 +224,101 @@ const stage = document.getElementById("stage");
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.72;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.localClippingEnabled = true;
 stage.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+new RGBELoader().load("tex/studio_small_08_1k.hdr", t => { scene.environment = pmrem.fromEquirectangular(t).texture; t.dispose(); });
+// 실사 재질용 텍스처 (Poly Haven, CC0)
+const TL = new THREE.TextureLoader();
+function tex(name, srgb) { const t = TL.load("tex/" + name); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; }
+const TX = {
+  paintN: tex("blue_metal_plate_nor_gl_1k.jpg"), paintR: tex("blue_metal_plate_rough_1k.jpg"),
+  steelN: tex("blue_metal_plate_nor_gl_1k.jpg"), steelR: tex("blue_metal_plate_rough_1k.jpg"),
+  floorC: tex("concrete_floor_02_diff_1k.jpg", true), floorN: tex("concrete_floor_02_nor_gl_1k.jpg"), floorR: tex("concrete_floor_02_rough_1k.jpg"),
+};
+// 모델 UV가 면마다 늘어나지 않게: 법선 방향 기준 박스 투영 (1 타일 = 0.6 m)
+function boxUV(geo, size = 0.6) {
+  const p = geo.attributes.position, n = geo.attributes.normal; if (!p || !n) return;
+  const uv = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    let u, v;
+    if (ax >= ay && ax >= az) { u = p.getZ(i); v = p.getY(i); } else if (ay >= az) { u = p.getX(i); v = p.getZ(i); } else { u = p.getX(i); v = p.getY(i); }
+    uv[i * 2] = u / size; uv[i * 2 + 1] = v / size;
+  }
+  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+}
 
 const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.05, 60);
-const controls = new THREE.OrbitControls(camera, renderer.domElement);
+const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.minDistance = 0.6; controls.maxDistance = 12; controls.maxPolarAngle = Math.PI * 0.52;
 let userMoved = false; controls.addEventListener("start", () => { userMoved = true; });
 
-const key = new THREE.DirectionalLight(0xfff4e6, 1.5); key.position.set(-3.5, 6, 4); key.castShadow = true;
+const key = new THREE.DirectionalLight(0xfff4e6, 3.2); key.position.set(-3.5, 6, 4); key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 4, bottom: -1, near: 1, far: 15 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
-scene.add(key, new THREE.HemisphereLight(0x9fdcff, 0x0a0a0a, 0.15));
-const rim = new THREE.DirectionalLight(0x9fe8ff, 1.2); rim.position.set(3, 4, -4); scene.add(rim);
-const spot = new THREE.SpotLight(0xffffff, 0, 6, 0.35, 0.6); spot.position.set(0.6, 3.6, 2.6); scene.add(spot, spot.target);
+scene.add(key, new THREE.HemisphereLight(0xe2e8ea, 0x0a0a0a, 0.25));
+const rim = new THREE.DirectionalLight(0x9fe8ff, 2.6); rim.position.set(3, 4, -4); scene.add(rim);
+const spot = new THREE.SpotLight(0xffffff, 0, 6, 0.35, 0.6, 0); spot.position.set(0.6, 3.6, 2.6); scene.add(spot, spot.target);
 
-const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 96), new THREE.MeshStandardMaterial({ color: 0x0b1215, roughness: 0.75, metalness: 0.1 }));
+for (const k of ["floorC", "floorN", "floorR"]) TX[k].repeat.set(7, 7);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 96), new THREE.MeshStandardMaterial({ map: TX.floorC, normalMap: TX.floorN, roughnessMap: TX.floorR, color: 0x262626, roughness: 1, metalness: 0, envMapIntensity: 0.12 }));
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+// 후처리: 틈새 그림자(GTAO) → 톤매핑 출력
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+gtao.updateGtaoMaterial({ radius: 0.18, distanceExponent: 1.2, thickness: 1.0, scale: 1.0 });
+gtao.blendIntensity = 0.9;
+composer.addPass(gtao);
+composer.addPass(new OutputPass());
+
+// GLB 재질을 실사 재질로 교체
+function upgradeMaterial(o) {
+  const m = o.material; if (!m) return; const n = m.name || "";
+  if (n.startsWith("paint_") || n.startsWith("die_") || n.startsWith("steel") || n.startsWith("black_") || n.startsWith("alu_")) boxUV(o.geometry);
+  if (n.startsWith("paint_")) {
+    m.normalMap = TX.paintN; m.normalScale = new THREE.Vector2(0.45, 0.45); m.roughnessMap = TX.paintR; m.roughness = 1.0; m.envMapIntensity = 0.55;
+  } else if (n === "steel_machined" || n === "die_steel" || n === "black_oxide" || n === "alu_frame") {
+    m.normalMap = TX.steelN; m.normalScale = new THREE.Vector2(0.15, 0.15); m.roughnessMap = TX.steelR; m.roughness = 0.7; m.envMapIntensity = 0.9;
+  } else if (n === "chrome_post") {
+    m.roughness = 0.05; m.envMapIntensity = 1.25;
+  } else if (n === "guard_poly") {
+    m.transparent = true; m.opacity = 0.07; m.color.set(0x8fa4ad); m.roughness = 0.04; m.metalness = 0; m.depthWrite = false; m.envMapIntensity = 0.35; o.castShadow = false;
+  } else m.envMapIntensity = 0.6;
+  m.needsUpdate = true;
+}
+
+// 압력 게이지 (크라운 정면) — 바늘이 실제 하중을 따라간다
+let gaugeNeedle = null;
+function makeGauge() {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 512; const c = cv.getContext("2d");
+  c.fillStyle = "#f4f1ea"; c.beginPath(); c.arc(256, 256, 250, 0, Math.PI * 2); c.fill();
+  const ang = v => (135 + 270 * v / 60) * Math.PI / 180;
+  c.strokeStyle = "#c0392b"; c.lineWidth = 26; c.beginPath(); c.arc(256, 256, 200, ang(50), ang(60)); c.stroke();
+  c.strokeStyle = "#111"; c.fillStyle = "#111"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = "bold 40px sans-serif";
+  for (let v = 0; v <= 60; v += 2) {
+    const a = ang(v), big = v % 10 === 0, r1 = big ? 168 : 186;
+    c.lineWidth = big ? 7 : 3; c.beginPath(); c.moveTo(256 + Math.cos(a) * r1, 256 + Math.sin(a) * r1); c.lineTo(256 + Math.cos(a) * 214, 256 + Math.sin(a) * 214); c.stroke();
+    if (big) c.fillText(String(v), 256 + Math.cos(a) * 128, 256 + Math.sin(a) * 128);
+  }
+  c.font = "28px sans-serif"; c.fillText("ton", 256, 340); c.font = "20px sans-serif"; c.fillText("HYDRAULIC", 256, 380);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const g = new THREE.Group(); g.position.set(0.48, 3.225, 0.618);
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: 0.12 });
+  const caseM = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.04, 48), M.dark); caseM.rotation.x = Math.PI / 2; caseM.position.z = 0.02;
+  const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.066, 0.006, 12, 48), chrome); bezel.position.z = 0.041;
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.062, 48), new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 })); face.position.z = 0.0405;
+  const glass = new THREE.Mesh(new THREE.CircleGeometry(0.063, 48), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, roughness: 0.02, metalness: 0 })); glass.position.z = 0.046;
+  gaugeNeedle = new THREE.Group(); gaugeNeedle.position.z = 0.043;
+  const nd = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.003, 0.002), new THREE.MeshStandardMaterial({ color: 0xc0392b, roughness: 0.4 })); nd.position.x = 0.02;
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.004, 16), M.dark); hub.rotation.x = Math.PI / 2;
+  gaugeNeedle.add(nd, hub); gaugeNeedle.rotation.z = -ang(0);
+  g.add(caseM, bezel, face, glass, gaugeNeedle); scene.add(g);
+}
+
 
 // 재질
 const M = {
@@ -254,7 +332,7 @@ const M = {
 };
 
 // 단면 보기용 그룹: 로컬 z>0 반쪽을 잘라 카메라 쪽을 연다
-const CAM_HOME = { pos: new THREE.Vector3(-2.7, 2.25, 4.6), tgt: new THREE.Vector3(0.05, 1.75, 0) };
+const CAM_HOME = { pos: new THREE.Vector3(-3.2, 2.45, 5.5), tgt: new THREE.Vector3(0.05, 1.95, 0) };
 const cutGroup = new THREE.Group(); cutGroup.rotation.y = Math.atan2(-2.7, 4.6); scene.add(cutGroup);
 let cutOn = true;
 
@@ -262,7 +340,7 @@ function latheMesh(outline, mat, cut) {
   const pts = outline.map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y));
   const g = new THREE.Group();
   const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 128, cut ? Math.PI / 2 : 0, cut ? Math.PI : Math.PI * 2), mat);
-  m.castShadow = true; m.receiveShadow = mat === M.stainless; g.add(m);
+  m.castShadow = mat === M.stainless || mat === M.punch; m.receiveShadow = mat === M.stainless; g.add(m);
   if (cut) for (const s of [1, -1]) { // 잘린 면 채우기
     const sh = new THREE.Shape(outline.map(([r, y]) => new THREE.Vector2(s * r, y)));
     const c = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat === M.stainless ? M.sheetCut : M.section);
@@ -347,17 +425,18 @@ const lid = new THREE.Group();
 
 // ---------------- 프레스 모델 ----------------
 let ram = null, ramBaseY = 0; const palmBtns = [];
-new THREE.GLTFLoader().load("press.glb", gltf => {
+const draco = new DRACOLoader(); draco.setDecoderPath("https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/libs/draco/gltf/");
+const gl = new GLTFLoader(); gl.setDRACOLoader(draco);
+gl.load("press.glb", gltf => {
   const press = gltf.scene;
   press.traverse(o => {
     if (o.isMesh) {
       o.castShadow = o.receiveShadow = true;
-      if (o.material) o.material.envMapIntensity = o.material.name === "chrome_post" ? 1.2 : 0.45;
-      if (o.material && o.material.name === "chrome_post") o.material.roughness = 0.08;
+      upgradeMaterial(o);
     }
     if (o.name.startsWith("ped_btn") && !o.name.includes("guard") && o.isMesh) palmBtns.push(o);
   });
-  scene.add(press);
+  scene.add(press); makeGauge();
   ram = press.getObjectByName("ram_rig"); ramBaseY = ram.position.y;
   ram.add(punch); punch.position.y = PUNCH_TIP_OPEN - ramBaseY;
   document.getElementById("load").style.opacity = 0;
@@ -390,7 +469,7 @@ const SHOW = new THREE.Vector3(0, 1.62, 1.55); // 냄비 전시 위치 (림 중�
 let phaseI = 0, phaseT = 0, running = false, speed = 1, curve = [];
 const CAMS = {
   idle: CAM_HOME,
-  draw: { pos: new THREE.Vector3(-0.95, 1.45, 1.6), tgt: new THREE.Vector3(0, 1.22, 0) },
+  draw: { pos: new THREE.Vector3(-0.5, 1.5, 1.8), tgt: new THREE.Vector3(0, 1.22, 0) },
   move: { pos: new THREE.Vector3(-0.35, 1.85, 2.7), tgt: SHOW.clone().add(new THREE.Vector3(0, -0.05, 0)) },
 };
 const camFrom = { pos: new THREE.Vector3(), tgt: new THREE.Vector3() }; let camTo = null, camK = 1;
@@ -451,12 +530,13 @@ function apply(id, p) {
   rivets.forEach(r => { const k = clamp01((hnd - 0.85) / 0.15); r.visible = k > 0; r.scale.setScalar(Math.max(k, 0.001)); });
   lid.visible = lidK > 0; lid.position.y = Y0 + T + (1 - lidK) * 0.45; lid.rotation.y = (1 - lidK) * 1.2;
   // 조명·캡션
-  spot.intensity = after("move") || id === "move" ? 3.5 * Math.max(move, 1 * after("move")) : 0;
+  spot.intensity = after("move") || id === "move" ? 9 * Math.max(move, 1 * after("move")) : 0;
   spot.target.position.copy(SHOW);
   document.getElementById("cap").classList.toggle("show", id === "done" || (id === "lid" && p > 0.9));
   // 계측
   const f = (id === "approach" || id === "draw" || id === "dwell") ? (id === "dwell" ? 8 : forceAt(dy)) : 0;
   document.getElementById("mF").textContent = f.toFixed(0);
+  if (gaugeNeedle) gaugeNeedle.rotation.z = -(135 + 270 * Math.min(f, 60) / 60) * Math.PI / 180;
   document.getElementById("mS").textContent = Math.round(-dy * 1000);
   palmBtns.forEach(b => { if (b.material.emissive) b.material.emissiveIntensity = (id === "idle") ? 1 : 2.5; });
   if (id === "draw") { curve.push([sheetD * 1000, f]); drawCurve(); }
@@ -496,7 +576,7 @@ function applyQuery() {
 
 const clock = new THREE.Clock();
 function loop() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const dt = Math.min(clock.getDelta(), 0.2); // 느린 기기에서도 실제 시간에 맞춰 진행
   if (running && ram) {
     const ph = PH[phaseI]; phaseT += dt * speed;
     if (ph.t !== Infinity && phaseT >= ph.t) { apply(ph.id, 1); setPhase(phaseI + 1); }
@@ -508,10 +588,10 @@ function loop() {
     camK = Math.min(camK + dt / 1.4, 1); const k = ease(camK);
     camera.position.lerpVectors(camFrom.pos, camTo.pos, k); controls.target.lerpVectors(camFrom.tgt, camTo.tgt, k);
   }
-  controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
+  controls.update(); composer.render(); requestAnimationFrame(loop);
 }
 loop();
-function fit() { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 0.8 ? 58 : 34; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+function fit() { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 0.8 ? 58 : 34; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); }
 addEventListener("resize", fit); fit();
 </script>
 </body></html>
