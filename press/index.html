@@ -1,0 +1,517 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>유압 프레스 작동 시연</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Share+Tech+Mono&display=swap">
+<style>
+/* layout: 전체 화면 3D 위 HUD — 좌상 제목·제작자, 우상 계측+하중 그래프, 좌측 공정 단계, 하단 조작 */
+:root{
+  --bg:#03141b; --cyan:#7ff6ff; --cyan2:#2bd6e6; --dim:#3fa8b4; --deep:#1a5b66; --panel:rgba(3,30,38,.84);
+  --amber:#ffb547; --white:#d8fdff;
+  --mono:"Share Tech Mono","Noto Sans KR",ui-monospace,monospace; --kr:"Noto Sans KR",system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 35%,#0d2a33 0%,#03141b 60%,#010a0e 100%);color:var(--cyan);font-family:var(--mono);overflow:hidden}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(127,246,255,.03) 0 1px,transparent 1px 3px)}
+.hud{position:fixed;z-index:2}
+.tl{left:max(24px,env(safe-area-inset-left,0px));top:calc(20px + env(safe-area-inset-top,0px))}
+.tl h1{margin:0;font-family:var(--kr);font-weight:700;font-size:clamp(20px,2.4vw,30px);letter-spacing:.02em;color:var(--white)}
+.tl .sub{font-size:12px;letter-spacing:.24em;color:var(--dim);margin-top:6px}
+.tl .by{display:inline-flex;align-items:center;gap:10px;margin-top:12px;padding:7px 14px;border:1px solid var(--amber);background:rgba(255,181,71,.12);font-family:var(--kr);font-weight:700;font-size:17px;color:var(--amber)}
+.tl .by small{font-family:var(--mono);font-weight:400;font-size:11px;letter-spacing:.2em;color:var(--dim)}
+.tr{right:max(24px,env(safe-area-inset-right,0px));top:calc(20px + env(safe-area-inset-top,0px));width:300px;border:1px solid var(--deep);background:var(--panel)}
+.tr .m{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid var(--deep)}
+.tr .m div{padding:9px 12px;border-right:1px solid var(--deep)}
+.tr .m div:last-child{border-right:0}
+.tr b{display:block;font-weight:400;font-size:10px;letter-spacing:.2em;color:var(--dim)}
+.tr span{font-size:22px;color:var(--white);font-variant-numeric:tabular-nums}
+.tr small{font-size:11px;color:var(--dim);margin-left:2px}
+.tr .ph{font-family:var(--kr);font-size:15px}
+.tr svg{display:block;width:100%;height:96px}
+.tr .note{padding:4px 12px 8px;font-size:10px;letter-spacing:.12em;color:var(--dim)}
+.info{left:max(24px,env(safe-area-inset-left,0px));top:calc(160px + env(safe-area-inset-top,0px));width:min(380px,calc(100vw - 48px));max-height:calc(100vh - 270px);overflow-y:auto;border:1px solid #1d6a75;background:var(--panel)}
+.info ol{margin:0;padding:6px 0;list-style:none}
+.info li{display:grid;grid-template-columns:30px 1fr;gap:0 10px;padding:8px 16px;font-family:var(--kr);color:var(--dim);transition:background .3s,color .3s}
+.info li i{font-style:normal;font-family:var(--mono);font-size:12px;padding-top:2px}
+.info li b{font-weight:500;font-size:14px}
+.info li p{grid-column:2;margin:4px 0 0;font-size:13px;line-height:1.65;color:var(--white);display:none}
+.info li.done{color:var(--deep)}
+.info li.on{background:rgba(255,181,71,.1);color:var(--amber)}
+.info li.on p{display:block}
+.info .spec{padding:10px 16px 14px;border-top:1px solid var(--deep);font-size:11px;line-height:1.8;letter-spacing:.04em;color:var(--dim)}
+.ctrl{left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:center;border:1px solid var(--deep);background:var(--panel);padding:10px 14px;width:max-content;max-width:calc(100vw - 32px)}
+.ctrl button{font:inherit;font-size:12px;letter-spacing:.14em;color:var(--cyan);background:transparent;border:1px solid var(--cyan2);padding:8px 12px;cursor:pointer}
+.ctrl button:hover,.ctrl button:focus-visible{background:rgba(43,214,230,.12);outline:none}
+.ctrl button.go{font-family:var(--kr);font-weight:700;letter-spacing:.04em;font-size:14px;color:#2a1500;background:var(--amber);border-color:var(--amber);padding:9px 18px}
+.ctrl button.go:disabled{opacity:.45;cursor:default}
+.ctrl label{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.16em;color:var(--dim);font-family:var(--kr)}
+.ctrl input[type=range]{accent-color:var(--amber);width:100px}
+.ctrl input[type=checkbox]{accent-color:var(--amber)}
+.cap{left:50%;transform:translateX(-50%);top:calc(22vh);text-align:center;font-family:var(--kr);pointer-events:none;opacity:0;transition:opacity .8s}
+.cap.show{opacity:1}
+.cap h2{margin:0;font-size:clamp(22px,3vw,36px);color:var(--white);font-weight:700}
+.cap p{margin:8px 0 0;font-size:14px;color:var(--amber);letter-spacing:.06em}
+#load{position:fixed;inset:0;display:grid;place-items:center;z-index:5;font-size:13px;letter-spacing:.2em;color:var(--dim);background:var(--bg);transition:opacity .6s}
+@media (max-width:760px){
+  .tl{left:16px;right:16px}
+  .tl .by{font-size:15px}
+  .ctrl{bottom:calc(10px + env(safe-area-inset-bottom,0px));gap:8px;padding:8px 10px}
+  .ctrl label:has(#spd){display:none}
+  .tr{top:auto;bottom:calc(112px + env(safe-area-inset-bottom,0px));right:16px;left:16px;width:auto}
+  .tr svg,.tr .note{display:none}
+  .tr span{font-size:18px}
+  .info{top:auto;bottom:calc(178px + env(safe-area-inset-bottom,0px));left:16px;right:16px;width:auto;max-height:26vh}
+  .info li:not(.on){display:none}
+  .info .spec{display:none}
+  .cap{top:calc(150px + env(safe-area-inset-top,0px));width:calc(100vw - 32px)}
+}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="load">LOADING PRESS MODEL…</div>
+
+<header class="hud tl">
+  <h1>유압 프레스 작동 시연</h1>
+  <div class="sub">STAINLESS POT · DEEP DRAWING</div>
+  <div class="by">MADE BY 김보경 <small>WITH AI</small></div>
+</header>
+
+<aside class="hud tr" aria-label="계측">
+  <div class="m">
+    <div><b>하중</b><span id="mF">0</span><small>ton</small></div>
+    <div><b>스트로크</b><span id="mS">0</span><small>mm</small></div>
+    <div><b>단계</b><span id="mP" class="ph">대기</span></div>
+  </div>
+  <svg id="chart" viewBox="0 0 300 96" preserveAspectRatio="none" aria-label="하중-깊이 그래프">
+    <g stroke="#1a5b66" stroke-width="1"><line x1="30" y1="10" x2="30" y2="80"/><line x1="30" y1="80" x2="290" y2="80"/></g>
+    <text x="4" y="14" fill="#3fa8b4" font-size="9">ton</text><text x="250" y="93" fill="#3fa8b4" font-size="9">깊이 mm</text>
+    <polyline id="curve" fill="none" stroke="#ffb547" stroke-width="2" points=""/>
+  </svg>
+  <div class="note">하중·깊이는 설명용 예시값</div>
+</aside>
+
+<section class="hud info" aria-label="공정 단계">
+  <ol id="steps"></ol>
+  <div class="spec">원판 Ø451 · t0.8 STS304 → 냄비 Ø220 × 100 (화면의 판 두께는 10배 과장)<br>드로잉 비 β = 451 / 220 ≈ 2.05 (1회 드로잉 한계 부근)</div>
+</section>
+
+<div class="hud cap" id="cap"><h2>판재 한 장 → 스테인리스 냄비</h2><p>프레스 1회 + 트리밍 + 조립</p></div>
+
+<nav class="hud ctrl" aria-label="조작">
+  <button class="go" id="go">● 양손 버튼 — 작동</button>
+  <button id="again">다시</button>
+  <label>속도 <input type="range" id="spd" min="0.5" max="2" step="0.25" value="1"></label>
+  <label><input type="checkbox" id="cut" checked> 단면 보기</label>
+  <label><input type="checkbox" id="acam" checked> 자동 카메라</label>
+</nav>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+"use strict";
+var punchReady = false;
+// ---------------- 치수 (장면 단위 m, 1 = 1 m) ----------------
+const Y0 = 1.25;            // 다이 윗면
+const T = 0.008;            // 판재 표시 두께 (실제 0.8 mm를 잘 보이게 10배 과장)
+const RP = 0.11;            // 냄비 안 반지름(펀치 반지름)
+const H = 0.10;             // 성형 깊이
+const RC = 0.015, RD = 0.012; // 펀치 코너 R, 다이 어깨 R
+const RTRIM = 0.15;         // 트리밍 후 테두리 반지름
+const R0 = Math.sqrt(2 * RP * H + 0.17 * 0.17); // 원판 반지름: 면적 보존 (플랜지 0.17까지 남도록)
+const PUNCH_TIP_OPEN = 1.68, HOLDER_OPEN = 1.67;
+const DY_CONTACT = Y0 + T - PUNCH_TIP_OPEN;      // 펀치가 판재에 닿는 램 이동량
+const DY_BOTTOM = DY_CONTACT - H;                // 하사점
+const N = 96;               // 판재 재료점 수
+
+// ---------------- 판재 단면 계산 ----------------
+// 펀치가 d 만큼 들어갔을 때 판재 중립면의 단면 [r,z] (z는 다이 윗면 기준)
+function guidePath(d) {
+  const p = [];
+  if (d <= 1e-5) { p.push([0, 0], [0.32, 0]); return densify(p); }
+  const rc = Math.min(RC, d / 2), rd = Math.min(RD, d / 2);
+  p.push([0, -d]);
+  for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + i / 8 * Math.PI / 2; p.push([RP - rc + rc * Math.cos(a), -d + rc + rc * Math.sin(a)]); }
+  for (let i = 0; i <= 8; i++) { const a = Math.PI - i / 8 * Math.PI / 2; p.push([RP + rd + rd * Math.cos(a), -rd + rd * Math.sin(a)]); }
+  p.push([0.32, 0]);
+  return densify(p);
+}
+function densify(p) { // 2 mm 간격으로 잘게 나눠 면적 보간 오차를 없앤다
+  const q = [p[0]];
+  for (let i = 1; i < p.length; i++) {
+    const [r1, z1] = p[i - 1], [r2, z2] = p[i], n = Math.max(1, Math.ceil(Math.hypot(r2 - r1, z2 - z1) / 0.002));
+    for (let k = 1; k <= n; k++) q.push([r1 + (r2 - r1) * k / n, z1 + (z2 - z1) * k / n]);
+  }
+  return q;
+}
+// 재료점을 면적 보존으로 배치: 원판에서 반지름 r0였던 점은 누적 면적 πr0²가 되는 위치로 간다
+function sheetProfile(d) {
+  const g = guidePath(d), cum = [0];
+  for (let i = 1; i < g.length; i++) {
+    const [r1, z1] = g[i - 1], [r2, z2] = g[i];
+    cum.push(cum[i - 1] + Math.PI * (r1 + r2) * Math.hypot(r2 - r1, z2 - z1));
+  }
+  const out = [];
+  for (let k = 0; k <= N; k++) {
+    const A = Math.PI * R0 * R0 * (k / N);
+    let i = 1; while (i < cum.length - 1 && cum[i] < A) i++;
+    const f = (A - cum[i - 1]) / Math.max(cum[i] - cum[i - 1], 1e-12);
+    out.push([g[i - 1][0] + (g[i][0] - g[i - 1][0]) * f, g[i - 1][1] + (g[i][1] - g[i - 1][1]) * f]);
+  }
+  return out;
+}
+function profileArea(p) { let a = 0; for (let i = 1; i < p.length; i++) a += Math.PI * (p[i][0] + p[i - 1][0]) * Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); return a; }
+// self-check: 면적 보존 1% 이내, 판재 바닥이 펀치 끝보다 아래로 뚫고 나가지 않음
+function selfCheck() {
+  const errs = [];
+  for (const d of [0, 0.02, 0.05, 0.08, H]) {
+    const p = sheetProfile(d), e = Math.abs(profileArea(p) / (Math.PI * R0 * R0) - 1);
+    if (e > 0.01) errs.push(`area d=${d} err=${(e * 100).toFixed(2)}%`);
+    if (Math.abs(p[0][1] + d) > 1e-6) errs.push(`bottom d=${d} z=${p[0][1]}`);
+    if (p[p.length - 1][0] > R0 + 1e-6) errs.push(`edge grew d=${d}`);
+  }
+  const fin = sheetProfile(H); const edge = fin[fin.length - 1][0];
+  if (!(edge > RTRIM && edge < R0)) errs.push(`final edge ${edge.toFixed(3)} not in (${RTRIM},${R0.toFixed(3)})`);
+  document.body.dataset.selfcheck = errs.length ? "FAIL " + errs.join("; ") : "OK";
+  if (errs.length) console.error("SELF-CHECK", errs); else console.log("SELF-CHECK OK");
+}
+selfCheck();
+
+// 중립면 단면 → 두께가 있는 닫힌 외곽선 (r,y 월드)
+function thickOutline(p, rMax) {
+  let q = p;
+  if (rMax !== undefined) {
+    q = []; for (let i = 0; i < p.length; i++) {
+      if (p[i][0] <= rMax) { q.push(p[i]); continue; }
+      const a = p[i - 1], b = p[i], f = (rMax - a[0]) / (b[0] - a[0]); q.push([rMax, a[1] + (b[1] - a[1]) * f]); break;
+    }
+  }
+  const top = [], bot = [];
+  for (let i = 0; i < q.length; i++) {
+    const a = q[Math.max(i - 1, 0)], b = q[Math.min(i + 1, q.length - 1)];
+    let tx = b[0] - a[0], tz = b[1] - a[1]; const l = Math.hypot(tx, tz) || 1; tx /= l; tz /= l;
+    const nx = -tz, nz = tx; // 위쪽 법선
+    top.push([Math.max(q[i][0] + nx * T / 2, 0), Y0 + T / 2 + q[i][1] + nz * T / 2]);
+    bot.push([Math.max(q[i][0] - nx * T / 2, 0), Y0 + T / 2 + q[i][1] - nz * T / 2]);
+  }
+  top[0][0] = 0; bot[0][0] = 0;
+  return top.concat(bot.reverse());
+}
+function ringOutline(p, rMin) { // 트리밍으로 잘려 나가는 바깥 고리
+  const q = []; for (let i = 1; i < p.length; i++) {
+    if (p[i][0] < rMin) continue;
+    if (!q.length) { const a = p[i - 1], b = p[i], f = (rMin - a[0]) / (b[0] - a[0]); q.push([rMin, a[1] + (b[1] - a[1]) * f]); }
+    q.push(p[i]);
+  }
+  const top = q.map(([r, z]) => [r, Y0 + T + z]), bot = q.map(([r, z]) => [r, Y0 + z]).reverse();
+  return top.concat(bot);
+}
+
+// ---------------- 장면 ----------------
+const stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.72;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.localClippingEnabled = true;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(34, innerWidth / innerHeight, 0.05, 60);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.minDistance = 0.6; controls.maxDistance = 12; controls.maxPolarAngle = Math.PI * 0.52;
+let userMoved = false; controls.addEventListener("start", () => { userMoved = true; });
+
+const key = new THREE.DirectionalLight(0xfff4e6, 1.5); key.position.set(-3.5, 6, 4); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048); Object.assign(key.shadow.camera, { left: -3, right: 3, top: 4, bottom: -1, near: 1, far: 15 }); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.02;
+scene.add(key, new THREE.HemisphereLight(0x9fdcff, 0x0a0a0a, 0.15));
+const rim = new THREE.DirectionalLight(0x9fe8ff, 1.2); rim.position.set(3, 4, -4); scene.add(rim);
+const spot = new THREE.SpotLight(0xffffff, 0, 6, 0.35, 0.6); spot.position.set(0.6, 3.6, 2.6); scene.add(spot, spot.target);
+
+const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 96), new THREE.MeshStandardMaterial({ color: 0x0b1215, roughness: 0.75, metalness: 0.1 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+// 재질
+const M = {
+  stainless: new THREE.MeshStandardMaterial({ color: 0xdfe3e6, metalness: 1, roughness: 0.2, side: THREE.DoubleSide }),
+  dieSteel: new THREE.MeshStandardMaterial({ color: 0x2a2d31, metalness: 0.85, roughness: 0.38 }),
+  punch: new THREE.MeshStandardMaterial({ color: 0xb9bec4, metalness: 1, roughness: 0.25 }),
+  section: new THREE.MeshStandardMaterial({ color: 0x8a3a10, emissive: 0x3a1404, metalness: 0.1, roughness: 0.7, side: THREE.DoubleSide }),
+  sheetCut: new THREE.MeshStandardMaterial({ color: 0x7ff6ff, emissive: 0x2bd6e6, emissiveIntensity: 0.9, roughness: 0.5, side: THREE.DoubleSide }),
+  holder: new THREE.MeshStandardMaterial({ color: 0xc9561a, metalness: 0.3, roughness: 0.5 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x111417, metalness: 0.6, roughness: 0.45 }),
+};
+
+// 단면 보기용 그룹: 로컬 z>0 반쪽을 잘라 카메라 쪽을 연다
+const CAM_HOME = { pos: new THREE.Vector3(-2.7, 2.25, 4.6), tgt: new THREE.Vector3(0.05, 1.75, 0) };
+const cutGroup = new THREE.Group(); cutGroup.rotation.y = Math.atan2(-2.7, 4.6); scene.add(cutGroup);
+let cutOn = true;
+
+function latheMesh(outline, mat, cut) {
+  const pts = outline.map(([r, y]) => new THREE.Vector2(Math.max(r, 0), y));
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(new THREE.LatheGeometry(pts, 128, cut ? Math.PI / 2 : 0, cut ? Math.PI : Math.PI * 2), mat);
+  m.castShadow = true; m.receiveShadow = mat === M.stainless; g.add(m);
+  if (cut) for (const s of [1, -1]) { // 잘린 면 채우기
+    const sh = new THREE.Shape(outline.map(([r, y]) => new THREE.Vector2(s * r, y)));
+    const c = new THREE.Mesh(new THREE.ShapeGeometry(sh), mat === M.stainless ? M.sheetCut : M.section);
+    g.add(c);
+  }
+  return g;
+}
+function disposeGroup(g) { g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+
+// 다이 (아래, 링 + 녹아웃) / 블랭크 홀더 (위)
+const DIE_R = RP + T + 0.002, DIE_OUT = 0.27, DIE_BOT = 1.05 + 0.04;
+function dieOutline() {
+  const o = [[DIE_R, DIE_BOT + 0.03]];
+  for (let i = 0; i <= 8; i++) { const a = Math.PI - i / 8 * Math.PI / 2; o.push([DIE_R + RD + RD * Math.cos(a), Y0 - RD + RD * Math.sin(a)]); }
+  o.push([DIE_OUT - 0.006, Y0], [DIE_OUT, Y0 - 0.006], [DIE_OUT, DIE_BOT], [DIE_R, DIE_BOT]);
+  return o;
+}
+const holderOutline = [[DIE_R + 0.004, 0], [DIE_OUT - 0.01, 0], [DIE_OUT - 0.01, 0.05], [DIE_R + 0.004, 0.05]];
+let dieG, holderG;
+function buildDie() {
+  if (dieG) { cutGroup.remove(dieG); disposeGroup(dieG); }
+  if (holderG) { cutGroup.remove(holderG); disposeGroup(holderG); }
+  dieG = latheMesh(dieOutline(), M.dieSteel, cutOn); cutGroup.add(dieG);
+  holderG = latheMesh(holderOutline, M.holder, cutOn); cutGroup.add(holderG);
+  if (punchReady) buildPunch();
+}
+const dieShoe = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.52), M.dark); dieShoe.position.y = 1.07; dieShoe.castShadow = dieShoe.receiveShadow = true; scene.add(dieShoe);
+const knockout = new THREE.Mesh(new THREE.CylinderGeometry(RP - 0.01, RP - 0.01, 0.03, 64), M.dieSteel); scene.add(knockout);
+
+// 펀치 (램에 붙음) — 회전체
+const punchOutline = [[0, 0]];
+for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + i / 8 * Math.PI / 2; punchOutline.push([RP - RC + RC * Math.cos(a), RC + RC * Math.sin(a)]); }
+punchOutline.push([RP, 0.40 - 0.03], [RP + 0.03, 0.40 - 0.03], [RP + 0.03, 0.40], [0, 0.40]);
+const punch = new THREE.Group(); let punchG = null; punchReady = true;
+punch.rotation.y = Math.atan2(-2.7, 4.6);
+function buildPunch() { if (punchG) { punch.remove(punchG); disposeGroup(punchG); } punchG = latheMesh(punchOutline, M.punch, cutOn); punch.add(punchG); }
+buildDie();
+// 홀더 가이드 핀 4개
+const pins = [];
+for (const [x, z] of [[0.2, 0.2], [-0.2, 0.2], [0.2, -0.2], [-0.2, -0.2]]) {
+  const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 16), M.punch); pin.userData.xz = [x, z]; scene.add(pin); pins.push(pin);
+}
+
+// 판재 / 냄비
+const potGroup = new THREE.Group(); scene.add(potGroup);
+const sheetHolder = new THREE.Group(); sheetHolder.rotation.y = cutGroup.rotation.y; potGroup.add(sheetHolder);
+let sheetG = null, ringG = null;
+function setSheet(d, opts = {}) {
+  if (sheetG) { sheetHolder.remove(sheetG); disposeGroup(sheetG); }
+  const p = sheetProfile(d);
+  sheetG = latheMesh(thickOutline(p, opts.trimmed ? RTRIM : undefined), M.stainless, opts.cut);
+  sheetHolder.add(sheetG);
+}
+const ringMat = M.stainless.clone(); ringMat.transparent = true;
+function makeRing() {
+  if (ringG) { potGroup.remove(ringG); disposeGroup(ringG); }
+  ringG = latheMesh(ringOutline(sheetProfile(H), RTRIM), ringMat, false); potGroup.add(ringG);
+}
+// 손잡이 2개 + 리벳, 뚜껑
+const handles = [], rivets = [];
+for (const s of [1, -1]) {
+  const yA = Y0 - 0.028;
+  const c = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(s * (RP + 0.003), yA, -0.04), new THREE.Vector3(s * (RP + 0.045), yA + 0.012, -0.036),
+    new THREE.Vector3(s * (RP + 0.066), yA + 0.016, 0), new THREE.Vector3(s * (RP + 0.045), yA + 0.012, 0.036),
+    new THREE.Vector3(s * (RP + 0.003), yA, 0.04)]);
+  const h = new THREE.Mesh(new THREE.TubeGeometry(c, 48, 0.0065, 12), M.stainless); h.castShadow = true;
+  h.userData.s = s; potGroup.add(h); handles.push(h);
+  for (const z of [-0.04, 0.04]) {
+    const rv = new THREE.Mesh(new THREE.SphereGeometry(0.006, 16, 12), M.stainless);
+    rv.position.set(s * (RP + 0.0025), yA, z); potGroup.add(rv); rivets.push(rv);
+  }
+}
+const lid = new THREE.Group();
+{
+  const lp = [[0, 0.04], [0.04, 0.037], [0.09, 0.024], [0.118, 0.006], [0.126, 0], [0.126, -0.003], [0.118, 0.003], [0.09, 0.021], [0.04, 0.034], [0, 0.037]];
+  const lm = new THREE.Mesh(new THREE.LatheGeometry(lp.map(([r, y]) => new THREE.Vector2(r, y)), 128), M.stainless); lm.castShadow = true;
+  const kb = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.022, 32), M.dark); kb.position.y = 0.05;
+  const kt = new THREE.Mesh(new THREE.SphereGeometry(0.02, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), M.dark); kt.position.y = 0.061;
+  lid.add(lm, kb, kt); lid.position.y = Y0 + T; potGroup.add(lid);
+}
+
+// ---------------- 프레스 모델 ----------------
+let ram = null, ramBaseY = 0; const palmBtns = [];
+new THREE.GLTFLoader().load("press.glb", gltf => {
+  const press = gltf.scene;
+  press.traverse(o => {
+    if (o.isMesh) {
+      o.castShadow = o.receiveShadow = true;
+      if (o.material) o.material.envMapIntensity = o.material.name === "chrome_post" ? 1.2 : 0.45;
+      if (o.material && o.material.name === "chrome_post") o.material.roughness = 0.08;
+    }
+    if (o.name.startsWith("ped_btn") && !o.name.includes("guard") && o.isMesh) palmBtns.push(o);
+  });
+  scene.add(press);
+  ram = press.getObjectByName("ram_rig"); ramBaseY = ram.position.y;
+  ram.add(punch); punch.position.y = PUNCH_TIP_OPEN - ramBaseY;
+  document.getElementById("load").style.opacity = 0;
+  setTimeout(() => document.getElementById("load").remove(), 700);
+  applyQuery();
+}, undefined, e => { document.getElementById("load").textContent = "모델을 불러오지 못했습니다"; console.error(e); });
+
+// ---------------- 공정 흐름 ----------------
+const PH = [
+  { id: "idle", t: 0, name: "원판 투입", desc: "지름 451 mm, 두께 0.8 mm 스테인리스(STS304) 원판을 다이 위 정위치에 올립니다. 양손 버튼을 동시에 눌러야 기동하는 것은 작업자의 손을 금형 밖에 두기 위한 안전 장치입니다." },
+  { id: "approach", t: 1.6, name: "급속 하강 · 홀더 접촉", desc: "램이 빠르게 내려오고, 블랭크 홀더가 펀치보다 먼저 원판 가장자리를 눌러 잡습니다. 홀더 압력이 약하면 플랜지에 주름이, 강하면 벽에 찢어짐이 생깁니다." },
+  { id: "draw", t: 2.6, name: "드로잉 (성형)", desc: "펀치가 원판을 다이 구멍 속으로 밀어 넣습니다. 바닥은 거의 늘어나지 않고, 가장자리 재료가 홀더 아래에서 안쪽으로 빨려 들어가며 냄비 벽이 됩니다. 하중은 중간 깊이에서 가장 큽니다." },
+  { id: "dwell", t: 0.6, name: "하사점 보압", desc: "가장 아래에서 잠시 압력을 유지해 형상의 되돌아감(스프링백)을 줄입니다." },
+  { id: "return", t: 1.6, name: "상승 · 홀더 해제", desc: "램이 올라가며 펀치가 빠지고, 홀더 스프링이 펴지며 성형품을 놓아 줍니다." },
+  { id: "eject", t: 1.0, name: "취출", desc: "다이 바닥의 녹아웃이 성형품을 밀어 올립니다." },
+  { id: "move", t: 1.4, name: "다음 공정으로", desc: "성형품을 트리밍 공정으로 옮깁니다. 가장자리가 고르지 않은 것은 원판 재료가 방향에 따라 조금씩 다르게 흘러 들어왔기 때문입니다." },
+  { id: "trim", t: 1.4, name: "트리밍", desc: "불필요한 바깥 테두리를 잘라 폭 30 mm의 일정한 림만 남깁니다." },
+  { id: "handles", t: 1.6, name: "손잡이 리벳 조립", desc: "양쪽 손잡이를 벽에 대고 리벳 2개씩으로 고정합니다." },
+  { id: "lid", t: 1.2, name: "뚜껑 결합 · 완성", desc: "뚜껑을 덮으면 스테인리스 냄비가 완성됩니다. 판재 한 장이 프레스 한 번으로 이 모양이 됐습니다." },
+  { id: "done", t: Infinity, name: "완성", desc: "" },
+];
+const stepsEl = document.getElementById("steps");
+PH.slice(0, 10).forEach((p, i) => { const li = document.createElement("li"); li.innerHTML = `<i>${String(i + 1).padStart(2, "0")}</i><b>${p.name}</b><p>${p.desc}</p>`; stepsEl.appendChild(li); });
+
+const ease = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const clamp01 = x => Math.min(Math.max(x, 0), 1);
+const lerp = (a, b, f) => a + (b - a) * f;
+const SHOW = new THREE.Vector3(0, 1.62, 1.55); // 냄비 전시 위치 (림 중심)
+
+let phaseI = 0, phaseT = 0, running = false, speed = 1, curve = [];
+const CAMS = {
+  idle: CAM_HOME,
+  draw: { pos: new THREE.Vector3(-0.95, 1.45, 1.6), tgt: new THREE.Vector3(0, 1.22, 0) },
+  move: { pos: new THREE.Vector3(-0.35, 1.85, 2.7), tgt: SHOW.clone().add(new THREE.Vector3(0, -0.05, 0)) },
+};
+const camFrom = { pos: new THREE.Vector3(), tgt: new THREE.Vector3() }; let camTo = null, camK = 1;
+function camGo(name) {
+  if (!document.getElementById("acam").checked || !CAMS[name]) return;
+  camFrom.pos.copy(camera.position); camFrom.tgt.copy(controls.target); camTo = CAMS[name]; camK = 0;
+}
+camera.position.copy(CAM_HOME.pos); controls.target.copy(CAM_HOME.tgt);
+
+function forceAt(dy) { // 예시 하중 곡선 (ton)
+  const d = clamp01((DY_CONTACT - dy) / H);
+  const hold = dy <= (Y0 + T - HOLDER_OPEN) ? 8 : 0;
+  return d <= 0 ? hold : hold + 42 * Math.pow(Math.sin(Math.PI * Math.pow(d, 0.8)), 1.2) * (d < 1 ? 1 : 0.3);
+}
+
+// (phase, p) → 장면 상태. 결정적이라 ?seek=draw:0.6 으로 바로 볼 수 있다.
+function apply(id, p) {
+  const e = ease(p);
+  let dy = 0, sheetD = 0, lift = 0, move = 0, trim = 0, hnd = 0, lidK = 0;
+  const after = k => PH.findIndex(x => x.id === id) > PH.findIndex(x => x.id === k);
+  if (id === "approach") dy = lerp(0, DY_CONTACT, e);
+  else if (id === "draw") dy = lerp(DY_CONTACT, DY_BOTTOM, p);
+  else if (id === "dwell") dy = DY_BOTTOM;
+  else if (id === "return") dy = lerp(DY_BOTTOM, 0, e);
+  sheetD = clamp01((DY_CONTACT - dy) / H) * H;
+  if (after("return") || id === "return") sheetD = H;
+  if (id === "eject") lift = e; else if (after("eject")) lift = 1;
+  if (id === "move") move = e; else if (after("move")) move = 1;
+  if (id === "trim") trim = e; else if (after("trim")) trim = 1;
+  if (id === "handles") hnd = e; else if (after("handles")) hnd = 1;
+  if (id === "lid") lidK = e; else if (after("lid")) lidK = 1;
+
+  if (ram) ram.position.y = ramBaseY + dy;
+  const holderY = Math.max(HOLDER_OPEN + dy, Y0 + T);
+  holderG.position.y = holderY;
+  for (const pin of pins) { // 핀: 상부 슈(2.02+dy) ~ 홀더
+    const top = 2.02 + dy, len = Math.max(top - (holderY + 0.05), 0.01);
+    pin.scale.y = len; pin.position.set(pin.userData.xz[0], holderY + 0.05 + len / 2, pin.userData.xz[1]);
+  }
+  // 단면 보기는 취출 전까지만
+  const wantCut = document.getElementById("cut").checked && !after("eject") && id !== "eject";
+  if (wantCut !== cutOn) { cutOn = wantCut; buildDie(); }
+  holderG.position.y = holderY;
+  setSheet(sheetD, { trimmed: trim > 0.02, cut: cutOn });
+  // 취출 → 전시 위치
+  const liftY = lift * (H + 0.045);
+  knockout.position.y = Y0 - H - 0.015 + liftY;
+  const rimStart = new THREE.Vector3(0, Y0 + liftY, 0);
+  potGroup.position.copy(rimStart.clone().lerp(SHOW, move).sub(new THREE.Vector3(0, Y0, 0)));
+  if (move > 0) potGroup.position.y += Math.sin(move * Math.PI) * 0.25;
+  // 트리밍 고리
+  if (trim > 0 && trim < 1) {
+    if (!ringG) makeRing();
+    ringG.position.y = -trim * 0.35; ringG.scale.setScalar(1 + trim * 0.25); ringMat.opacity = 1 - trim;
+  } else if (ringG) { potGroup.remove(ringG); disposeGroup(ringG); ringG = null; }
+  // 손잡이·리벳
+  handles.forEach(h => { h.visible = hnd > 0; h.position.x = h.userData.s * (1 - hnd) * 0.5; });
+  rivets.forEach(r => { const k = clamp01((hnd - 0.85) / 0.15); r.visible = k > 0; r.scale.setScalar(Math.max(k, 0.001)); });
+  lid.visible = lidK > 0; lid.position.y = Y0 + T + (1 - lidK) * 0.45; lid.rotation.y = (1 - lidK) * 1.2;
+  // 조명·캡션
+  spot.intensity = after("move") || id === "move" ? 3.5 * Math.max(move, 1 * after("move")) : 0;
+  spot.target.position.copy(SHOW);
+  document.getElementById("cap").classList.toggle("show", id === "done" || (id === "lid" && p > 0.9));
+  // 계측
+  const f = (id === "approach" || id === "draw" || id === "dwell") ? (id === "dwell" ? 8 : forceAt(dy)) : 0;
+  document.getElementById("mF").textContent = f.toFixed(0);
+  document.getElementById("mS").textContent = Math.round(-dy * 1000);
+  palmBtns.forEach(b => { if (b.material.emissive) b.material.emissiveIntensity = (id === "idle") ? 1 : 2.5; });
+  if (id === "draw") { curve.push([sheetD * 1000, f]); drawCurve(); }
+}
+function drawCurve() {
+  document.getElementById("curve").setAttribute("points", curve.map(([d, f]) => `${30 + d / 100 * 260},${80 - f / 55 * 70}`).join(" "));
+}
+function setPhase(i) {
+  phaseI = i; phaseT = 0;
+  const id = PH[i].id;
+  document.getElementById("mP").textContent = PH[i].name.split(" ")[0];
+  [...stepsEl.children].forEach((li, k) => { li.className = k < i ? "done" : k === i ? "on" : ""; });
+  const on = stepsEl.children[Math.min(i, 9)]; if (on && on.scrollIntoView) on.scrollIntoView({ block: "nearest" });
+  if (id === "idle") camGo("idle"); if (id === "approach") camGo("draw"); if (id === "move") camGo("move");
+  if (id === "draw") curve = [];
+}
+function reset() { running = false; curve = []; drawCurve(); setPhase(0); apply("idle", 0); document.getElementById("go").disabled = false; }
+
+document.getElementById("go").onclick = () => {
+  if (running) return; reset(); running = true; document.getElementById("go").disabled = true; setPhase(1);
+};
+document.getElementById("again").onclick = () => { reset(); camGo("idle"); };
+document.getElementById("spd").oninput = e => { speed = +e.target.value; };
+document.getElementById("cut").onchange = () => apply(PH[phaseI].id, PH[phaseI].t === Infinity ? 0 : clamp01(phaseT / PH[phaseI].t));
+addEventListener("keydown", e => { if (e.code === "Space") { e.preventDefault(); document.getElementById("go").click(); } });
+
+function applyQuery() {
+  const q = new URLSearchParams(location.search).get("seek"); // 예: ?seek=draw:0.6
+  if (!q) { reset(); return; }
+  const [id, pp] = q.split(":"); const i = PH.findIndex(x => x.id === id);
+  if (i < 0) { reset(); return; }
+  if (id === "draw" || PH.findIndex(x => x.id === "draw") < i) { setPhase(2); for (let k = 0; k <= 30; k++) apply("draw", k / 30 * (id === "draw" ? +pp : 1)); }
+  setPhase(i); apply(id, +pp || 0);
+  const camName = i >= 6 ? "move" : i >= 1 ? "draw" : "idle";
+  camera.position.copy(CAMS[camName].pos); controls.target.copy(CAMS[camName].tgt); camTo = null;
+}
+
+const clock = new THREE.Clock();
+function loop() {
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (running && ram) {
+    const ph = PH[phaseI]; phaseT += dt * speed;
+    if (ph.t !== Infinity && phaseT >= ph.t) { apply(ph.id, 1); setPhase(phaseI + 1); }
+    else apply(ph.id, ph.t === Infinity ? 0 : phaseT / ph.t);
+    if (PH[phaseI].id === "done") { running = false; document.getElementById("go").disabled = false; }
+  }
+  if (PH[phaseI].id === "done") potGroup.rotation.y += dt * 0.4; else potGroup.rotation.y = 0;
+  if (camTo && camK < 1) {
+    camK = Math.min(camK + dt / 1.4, 1); const k = ease(camK);
+    camera.position.lerpVectors(camFrom.pos, camTo.pos, k); controls.target.lerpVectors(camFrom.tgt, camTo.tgt, k);
+  }
+  controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop);
+}
+loop();
+function fit() { camera.aspect = innerWidth / innerHeight; camera.fov = camera.aspect < 0.8 ? 58 : 34; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); }
+addEventListener("resize", fit); fit();
+</script>
+</body></html>
