@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>새벽 · 김보경</title>
+<meta name="description" content="스크롤하면 해가 뜨는 가상의 향수 광고. 김보경이 AI와 함께 코드로 만들었습니다.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#05090f">
+<meta property="og:title" content="새벽 · 김보경"><meta property="og:description" content="스크롤하면 해가 뜨는 가상의 향수 광고"><meta property="og:image" content="https://qh9512-max.github.io/portfolio/dawn/og.jpg">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{--night:#05090f;--ink:#f3e9dc;--dim:#b9aea3;--sun:#f0a060;--serif:"Noto Serif KR",serif;--sans:"Noto Sans KR",system-ui,sans-serif;--x:clamp(22px,6vw,104px);color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html{background:var(--night)}
+body{color:var(--ink);font:400 16px/1.75 var(--sans);word-break:keep-all;overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
+#film{height:1150vh;position:relative}
+#stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:var(--night)}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(5,9,15,.55),transparent 45%)}
+header{position:absolute;z-index:3;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:baseline;padding:calc(22px + env(safe-area-inset-top)) var(--x) 0;text-shadow:0 1px 14px rgba(5,9,15,.7)}
+header b{font:700 clamp(22px,2vw,30px)/1 var(--serif);letter-spacing:.04em}
+#clock{font:500 15px/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--ink)}
+.copy{position:absolute;opacity:0;visibility:hidden;will-change:opacity,transform;text-shadow:0 1px 24px rgba(5,9,15,.55)}
+#hero{left:var(--x);bottom:15vh;width:min(46vw,640px)}
+#hero h1{font:300 clamp(92px,15vw,250px)/1 var(--serif);letter-spacing:.02em;margin-left:-.05em}
+#hero p{font-size:clamp(16px,1.35vw,20px);margin-top:26px}
+#hero .hint{color:var(--sun);margin-top:6px}
+.card{width:min(34vw,430px);top:50%;margin-top:-170px}
+#liq{width:min(27vw,400px)}.card.l{left:var(--x)}.card.r{right:var(--x)}
+.card h2{font:500 clamp(30px,3.1vw,50px)/1.3 var(--serif);letter-spacing:-.01em;text-wrap:balance}
+.card p{margin-top:16px;color:#ddd1c5}
+.card dl{margin-top:24px;display:grid;grid-template-columns:auto 1fr;gap:0}
+.card dt,.card dd{padding:9px 0;border-top:1px solid rgba(243,233,220,.22)}
+.card dt{color:var(--dim);padding-right:26px}.card dd{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+#end{left:var(--x);bottom:11vh;width:min(54vw,860px)}
+#end p{font:500 clamp(21px,2vw,32px)/1.5 var(--serif)}
+#end .name{font:700 clamp(84px,14.5vw,250px)/1.05 var(--serif);letter-spacing:-.02em;margin:10px 0 14px -.04em;display:block}
+#end small{display:block;font:400 clamp(15px,1.15vw,18px)/1.7 var(--sans);max-width:31em}
+#load{position:absolute;inset:0;display:grid;place-items:center;background:var(--night);transition:opacity .8s,visibility .8s;z-index:4}
+#load.done{opacity:0;visibility:hidden}
+#load div{text-align:center;font:300 44px/1.2 var(--serif)}#load span{display:block;font:400 14px/2 var(--sans);color:var(--dim);font-variant-numeric:tabular-nums}
+#how{padding:clamp(84px,12vw,170px) var(--x) clamp(64px,8vw,110px);background:linear-gradient(#17131a,#05090f 60%)}
+#how h2{font:500 clamp(32px,4vw,60px)/1.3 var(--serif);max-width:15em;text-wrap:balance}
+#how>p{max-width:38em;margin-top:22px;color:#ddd1c5}
+.nums{display:grid;grid-template-columns:repeat(3,1fr);margin:56px 0;border-block:1px solid rgba(243,233,220,.2)}
+.nums div{padding:26px 20px 26px 0}.nums b{display:block;font:300 clamp(38px,5vw,76px)/1.15 var(--serif);color:var(--sun)}.nums span{color:var(--dim)}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:28px 64px;max-width:1000px}
+.who h3{font:500 21px/1.4 var(--serif);margin-bottom:8px}.who p{color:#ddd1c5}
+#how a{display:inline-block;margin-top:56px;color:var(--ink);padding:13px 24px;border:1px solid rgba(243,233,220,.45);border-radius:4px;text-decoration:none}
+#how a:hover{background:var(--ink);color:var(--night)}a:focus-visible{outline:2px solid var(--sun);outline-offset:4px}
+footer{margin-top:40px;color:var(--dim);font-size:14px}
+@media (orientation:portrait){
+ #film{height:1000vh}
+ .shade{background:linear-gradient(transparent 38%,rgba(5,9,15,.72) 66%,rgba(5,9,15,.94))}
+ #hero,#end,.card,#liq,.card.l,.card.r{left:var(--x);right:var(--x);width:auto;top:auto;margin:0;bottom:calc(26px + env(safe-area-inset-bottom))}
+ #hero h1{font-size:30vw}#hero p{margin-top:12px}
+ .card h2{font-size:clamp(26px,7.4vw,44px)}.card p{margin-top:8px;font-size:15.5px;line-height:1.65}
+ .card dl{margin-top:12px}.card dt,.card dd{padding:5px 0;font-size:15px}
+ #end p{font-size:clamp(19px,5.2vw,32px)}#end .name{font-size:27vw;margin:2px 0 8px -.04em}
+ .nums,.who{grid-template-columns:1fr}.nums div+div{border-top:1px solid rgba(243,233,220,.2)}.nums div{padding:18px 0}
+}
+</style></head><body>
+<main>
+<section id="film" aria-label="향수 새벽 광고"><div id="stage">
+ <canvas role="img" aria-label="젖은 돌 위의 향수병을 카메라가 뚜껑, 유리 모서리, 이름 순서로 가까이 보고 물러나는 동안 해가 뜬다"></canvas><div class="shade"></div>
+ <header><b>김보경</b><span id="clock" aria-hidden="true">05:40</span></header>
+ <div class="copy" id="hero" data-w="-1 0 .05 .085"><h1>새벽</h1><p>김보경이 AI와 함께 만든 가상의 향수 광고</p><p class="hint">아래로 스크롤하면 해가 뜹니다</p></div>
+ <article class="copy card l" data-w=".23 .26 .35 .38"><h2>손끝에 먼저 닿는 세로 홈</h2><p>검은 뚜껑에 홈을 둘러 팠습니다. 빛이 홈마다 한 줄씩 걸려, 돌리지 않아도 둥근 모양이 읽힙니다.</p><dl><dt>지름</dt><dd>24.4 mm</dd><dt>높이</dt><dd>26.6 mm</dd><dt>세로 홈</dt><dd>48줄</dd></dl></article>
+ <article class="copy card r" data-w=".49 .52 .61 .64"><h2>빛이 꺾이는 두꺼운 바닥</h2><p>유리를 바닥에 두껍게 남겼습니다. 뒤에서 오는 햇빛이 모서리에서 꺾여 병 전체로 번집니다.</p><dl><dt>바닥 두께</dt><dd>11.5 mm</dd><dt>옆벽 두께</dt><dd>5.0 mm</dd><dt>모서리 반지름</dt><dd>4.2 mm</dd></dl></article>
+ <article class="copy card l" id="liq" data-w=".74 .77 .865 .89"><h2>지평선이 담긴 액체</h2><p>호박색은 칠한 것이 아닙니다. 해가 높아질수록 액체 속 어두운 하늘이 걷히고 주황빛이 차오릅니다.</p><dl><dt>담긴 양</dt><dd>약 50 mL</dd><dt>첫 향</dt><dd>베르가못</dd><dt>끝 향</dt><dd>젖은 돌, 앰버</dd></dl></article>
+ <div class="copy" id="end" data-w=".945 .985 2 3"><p>이 향수는 세상에 없습니다.</p><strong class="name">김보경</strong><small>기계설계자 김보경이 AI와 대화하며 병과 유리, 빛까지 코드로 만들었습니다.</small></div>
+ <div id="load"><div>새벽<span id="pct">0%</span></div></div>
+</div></section>
+<section id="how"><h2>사진도, 촬영도 없이 만든 광고입니다</h2>
+<p>병의 치수, 유리의 굴절률, 액체 색, 해의 높이를 모두 숫자로 적었습니다. 컴퓨터가 그 숫자로 빛의 경로를 계산해 한 장씩 그렸고, 스크롤이 그 그림을 넘깁니다.</p>
+<div class="nums"><div><b>480장</b><span>컴퓨터가 계산해 그린 장면</span></div><div><b>0장</b><span>사용한 사진</span></div><div><b>251줄</b><span>병과 빛을 만든 코드</span></div></div>
+<div class="who"><div><h3>김보경이 정한 것</h3><p>광고의 형식과 물품을 골랐습니다. 시험 이미지와 움직임을 차례로 보고 다음 단계로 갈지 결정했습니다.</p></div><div><h3>AI가 맡은 것</h3><p>Claude가 병을 모델링하고 빛과 카메라, 이 웹페이지의 코드를 썼습니다. 물품 후보는 GPT와도 검토했습니다.</p></div></div>
+<a href="../">김보경의 다른 작업물 보기</a>
+<footer>가상의 브랜드이며 판매하지 않습니다. Blender Cycles로 렌더링했습니다.</footer></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),cv=$('canvas'),cx=cv.getContext('2d'),film=$('#film'),N=480;
+// 스크롤 위치 -> 장면 번호. 카드가 나오는 구간은 천천히 흐른다
+const MAP=[[0,0],[.09,45],[.235,140],[.365,172],[.5,238],[.625,272],[.75,338],[.875,374],[.985,479],[1,479]];
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const copies=[...document.querySelectorAll('.copy')].map(e=>[e,e.dataset.w.split(' ').map(Number)]);
+let tall,set,count,imgs,W,H,cur=-1,drawn=null,lift=1,pos=0,gen=0;
+const at=p=>{for(let i=1;i<MAP.length;i++)if(p<=MAP[i][0]){const[a,b]=MAP[i-1],[c,d]=MAP[i];return b+(d-b)*(p-a)/(c-a)}return N-1};
+function load(){
+  const my=++gen;set=tall?'m':'d';count=tall?240:480;imgs=new Array(count);drawn=null;
+  // 듬성듬성 먼저 받아 바로 움직이게 하고, 사이를 채운다
+  const order=[];for(const s of [16,8,4,2,1])for(let i=0;i<count;i+=s)if(!order.includes(i))order.push(i);
+  const need=order.slice(0,Math.ceil(count/8));let ok=0,next=0;
+  const go=()=>{if(my!==gen||next>=order.length)return;const i=order[next++],im=new Image();
+    const end=()=>{if(my!==gen)return;ok++;$('#pct').textContent=Math.min(100,Math.round(ok/need.length*100))+'%';if(ok>=need.length)$('#load').classList.add('done');drawn=null;go()};
+    im.onload=()=>{imgs[i]=im;end()};im.onerror=end;im.src=`${set}/${String(i).padStart(3,'0')}.webp`};
+  for(let k=0;k<8;k++)go();
+}
+function size(){const t=innerHeight>innerWidth,s=$('#stage'),r=Math.min(devicePixelRatio||1,2);W=s.clientWidth;H=s.clientHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);cx.imageSmoothingQuality='high';drawn=null;if(t!==tall){tall=t;load()}}
+function nearest(i){for(let d=0;d<count;d++){if(imgs[i-d])return imgs[i-d];if(imgs[i+d])return imgs[i+d]}}
+function draw(f){const im=nearest(Math.round(f*(count-1)/(N-1)));if(!im||im===drawn&&!tall)return;drawn=im;
+  const a=im.naturalWidth/im.naturalHeight;let w=W,h=W/a;
+  if(!tall&&h<H){h=H;w=H*a}                       // 가로 화면은 꽉 채운다
+  if(tall&&h<H*.72){h=H*.72;w=h*a}                // 세로 화면은 위쪽에 두고 아래는 글 자리
+  cx.fillStyle='#05090f';cx.fillRect(0,0,W,H);const y=tall?Math.max(0,(H-h)/2)*(1-lift):(H-h)/2;cx.drawImage(im,(W-w)*(tall?.5:.62),y,w,h);
+  if(tall&&h<H)for(const[y0,y1]of[[y+h*.78,y+h+1],[y+h*.16,y-1]]){if(y1<0)continue;   // 위아래 경계를 녹인다
+    const g=cx.createLinearGradient(0,y0,0,y1);g.addColorStop(0,'rgba(5,9,15,0)');g.addColorStop(1,'#05090f');cx.fillStyle=g;cx.globalAlpha=y1<y0?Math.min(1,y/40):1;cx.fillRect(0,Math.min(y0,y1),W,Math.abs(y1-y0))}cx.globalAlpha=1}
+const ramp=(p,a,b)=>Math.min(1,Math.max(0,(p-a)/(b-a||1e-6)));
+function tick(){
+  const p=Math.min(1,Math.max(0,scrollY/(film.offsetHeight-H)));
+  pos+=(p-pos)*(reduce?1:.14);if(Math.abs(p-pos)<1e-5)pos=p;
+  if(pos!==cur||!drawn){cur=pos;let on=0;const m=340+Math.round(95*at(pos)/(N-1));$('#clock').textContent=`0${m/60|0}:${String(m%60).padStart(2,'0')}`;
+    for(const[e,[a,b,c,d]]of copies){const o=Math.min(ramp(pos,a,b),1-ramp(pos,c,d));on=Math.max(on,o);e.style.opacity=o;e.style.visibility=o>.01?'visible':'hidden';e.style.transform=reduce?'':`translateY(${(1-ramp(pos,a,b))*26-ramp(pos,c,d)*26}px)`}
+    lift=on*on*(3-2*on);if(tall)$('.shade').style.opacity=lift;else $('.shade').style.opacity='';draw(at(pos))}
+  requestAnimationFrame(tick)}
+addEventListener('resize',size);size();tick();
+</script></body></html>
