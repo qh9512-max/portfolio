@@ -34,8 +34,8 @@ header b{font:700 clamp(22px,2vw,30px)/1 var(--serif);letter-spacing:.04em}
 .card dt,.card dd{padding:9px 0;border-top:1px solid rgba(243,233,220,.22)}
 .card dt{color:var(--dim);padding-right:26px}.card dd{font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
 #end{left:var(--x);bottom:11vh;width:min(54vw,860px)}
-#end p{font:500 clamp(21px,2vw,32px)/1.5 var(--serif)}
-#end .name{font:700 clamp(84px,14.5vw,250px)/1.05 var(--serif);letter-spacing:-.02em;margin:10px 0 14px -.04em;display:block}
+#end p,#end .name{font:500 clamp(21px,2vw,32px)/1.5 var(--serif)}
+#end .name{font-weight:700;margin:2px 0 14px;display:block}
 #end small{display:block;font:400 clamp(15px,1.15vw,18px)/1.7 var(--sans);max-width:31em}
 #load{position:absolute;inset:0;display:grid;place-items:center;background:var(--night);transition:opacity .8s,visibility .8s;z-index:4}
 #load.done{opacity:0;visibility:hidden}
@@ -57,7 +57,7 @@ footer{margin-top:40px;color:var(--dim);font-size:14px}
  #hero h1{font-size:30vw}#hero p{margin-top:12px}
  .card h2{font-size:clamp(26px,7.4vw,44px)}.card p{margin-top:8px;font-size:15.5px;line-height:1.65}
  .card dl{margin-top:12px}.card dt,.card dd{padding:5px 0;font-size:15px}
- #end p{font-size:clamp(19px,5.2vw,32px)}#end .name{font-size:27vw;margin:2px 0 8px -.04em}
+ #end p,#end .name{font-size:clamp(19px,5.2vw,32px)}#end .name{margin:0 0 10px}
  .nums,.who{grid-template-columns:1fr}.nums div+div{border-top:1px solid rgba(243,233,220,.2)}.nums div{padding:18px 0}
 }
 </style></head><body>
@@ -69,7 +69,7 @@ footer{margin-top:40px;color:var(--dim);font-size:14px}
  <article class="copy card l" data-w=".23 .26 .35 .38"><h2>손끝에 먼저 닿는 세로 홈</h2><p>검은 뚜껑에 홈을 둘러 팠습니다. 빛이 홈마다 한 줄씩 걸려, 돌리지 않아도 둥근 모양이 읽힙니다.</p><dl><dt>지름</dt><dd>24.4 mm</dd><dt>높이</dt><dd>26.6 mm</dd><dt>세로 홈</dt><dd>48줄</dd></dl></article>
  <article class="copy card r" data-w=".49 .52 .61 .64"><h2>빛이 꺾이는 두꺼운 바닥</h2><p>유리를 바닥에 두껍게 남겼습니다. 뒤에서 오는 햇빛이 모서리에서 꺾여 병 전체로 번집니다.</p><dl><dt>바닥 두께</dt><dd>11.5 mm</dd><dt>옆벽 두께</dt><dd>5.0 mm</dd><dt>모서리 반지름</dt><dd>4.2 mm</dd></dl></article>
  <article class="copy card l" id="liq" data-w=".74 .77 .865 .89"><h2>지평선이 담긴 액체</h2><p>호박색은 칠한 것이 아닙니다. 해가 높아질수록 액체 속 어두운 하늘이 걷히고 주황빛이 차오릅니다.</p><dl><dt>담긴 양</dt><dd>약 50 mL</dd><dt>첫 향</dt><dd>베르가못</dd><dt>끝 향</dt><dd>젖은 돌, 앰버</dd></dl></article>
- <div class="copy" id="end" data-w=".945 .985 2 3"><p>이 향수는 세상에 없습니다.</p><strong class="name">김보경</strong><small>기계설계자 김보경이 AI와 대화하며 병과 유리, 빛까지 코드로 만들었습니다.</small></div>
+ <div class="copy" id="end" data-w=".945 .985 2 3"><p>이 향수는 세상에 없습니다.</p><strong class="name">made by 김보경</strong><small>기계설계자 김보경이 AI와 대화하며 병과 유리, 빛까지 코드로 만들었습니다.</small></div>
  <div id="load"><div>새벽<span id="pct">0%</span></div></div>
 </div></section>
 <section id="how"><h2>사진도, 촬영도 없이 만든 광고입니다</h2>
